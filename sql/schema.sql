@@ -412,6 +412,7 @@ CREATE INDEX IF NOT EXISTS idx_profiles_lower_nickname ON public.profiles(LOWER(
 CREATE INDEX IF NOT EXISTS idx_profiles_leaderboard_active ON public.profiles(total_earned_points DESC, solved_count DESC, created_at ASC) WHERE is_banned = FALSE AND (total_earned_points > 0 OR solved_count > 0);
 CREATE INDEX IF NOT EXISTS idx_rewards_active_cost ON public.rewards(points_cost ASC, created_at ASC) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_campaigns_published_dates ON public.campaigns(is_published, starts_at DESC, ends_at DESC);
+CREATE INDEX IF NOT EXISTS idx_campaigns_published_ends_asc ON public.campaigns(ends_at ASC, starts_at) WHERE is_published = TRUE;
 CREATE INDEX IF NOT EXISTS idx_campaigns_created_by ON public.campaigns(created_by);
 CREATE INDEX IF NOT EXISTS idx_campaign_threads_order ON public.campaign_threads(campaign_id, sort_order ASC, added_at ASC);
 CREATE INDEX IF NOT EXISTS idx_campaign_threads_thread_id ON public.campaign_threads(thread_id);
@@ -441,6 +442,8 @@ CREATE INDEX IF NOT EXISTS idx_threads_group_pinned_created ON public.threads(gr
 CREATE UNIQUE INDEX IF NOT EXISTS idx_replies_best_explanation ON public.replies(thread_id) WHERE is_best_explanation = TRUE;
 CREATE INDEX IF NOT EXISTS idx_replies_teacher_note_by ON public.replies(teacher_note_by) WHERE teacher_note_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_reply_exp_votes_user ON public.reply_explanation_votes(user_id, reply_id);
+CREATE INDEX IF NOT EXISTS idx_replies_author_accepted ON public.replies(author_id, thread_id) WHERE is_accepted = TRUE;
+CREATE INDEX IF NOT EXISTS idx_replies_author_helpful ON public.replies(author_id) WHERE is_best_explanation = TRUE OR explanation_votes_count > 0;
 
 -- Bật Row Level Security (RLS) trên toàn bộ bảng trong schema `public` (theo chuẩn bảo mật Supabase)
 -- Ngăn chặn tuyệt đối việc dùng Publishable Key trên trình duyệt gọi thẳng PostgREST sửa điểm/quyền Admin.

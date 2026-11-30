@@ -710,3 +710,67 @@ export interface AdminStudyGroupMemberPreview {
 }
 
 export type AdminStudyGroupItem = StudyGroupSummary;
+
+export interface LearningSummaryStats {
+  totalSolvedThreads: number;
+  acceptedSolutionsCount: number;
+  helpfulExplanationsCount: number;
+  badgesCount: number;
+  bookmarksCount: number;
+  joinedGroupsCount: number;
+  threadsPostedCount: number;
+  totalEarnedPoints: number;
+}
+
+export interface LearningTopicProgressItem {
+  categoryId: number;
+  slug: string;
+  name: string;
+  color: string;
+  acceptedSolutions: number;
+  threadsPosted: number;
+  bookmarkedCount: number;
+  activityScore: number;
+  activityPercent: number;
+  isFavorite: boolean;
+}
+
+export interface LearningCollectionProgressItem {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  coverColor: string;
+  totalThreads: number;
+  solvedByUserCount: number;
+  bookmarkedByUserCount: number;
+  touchedCount: number;
+  progressPercent: number;
+}
+
+export type LearningNextStepKind =
+  | "unanswered_question"
+  | "active_campaign"
+  | "bookmarked_unsolved";
+
+export interface LearningNextStepItem {
+  id: string;
+  kind: LearningNextStepKind;
+  title: string;
+  subtitle: string;
+  href: string;
+  badgeText: string;
+  metaText: string;
+  categorySlug: string | null;
+  categoryName: string | null;
+}
+
+export interface PersonalLearningDashboard {
+  displayName: string;
+  favoriteCategories: string[];
+  summary: LearningSummaryStats;
+  topicProgress: LearningTopicProgressItem[];
+  activeCollections: LearningCollectionProgressItem[];
+  nextSteps: LearningNextStepItem[];
+  hasAnyActivity: boolean;
+}

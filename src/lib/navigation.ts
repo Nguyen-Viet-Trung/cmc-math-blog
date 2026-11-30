@@ -4,6 +4,7 @@ import {
   Bookmark,
   BookOpen,
   Bug,
+  Compass,
   Gift,
   Layers,
   Medal,
@@ -49,6 +50,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     label: "Học tập & Giải đấu",
     description: "Chuyên đề, giải đấu, bảng xếp hạng và sổ tay cá nhân",
     items: [
+      ...(FEATURE_FLAGS.learningDashboard
+        ? [{ href: "/learning", label: "Lộ trình học tập", icon: Compass }]
+        : []),
       ...(FEATURE_FLAGS.studyGroups
         ? [{ href: "/groups", label: "Nhóm học tập", icon: Users }]
         : []),
@@ -84,6 +88,7 @@ export function getRoutePageTitle(pathname: string): string {
   if (pathname === "/threads/new") return "Đăng bài viết mới";
   if (pathname.startsWith("/threads/")) return "Thảo luận bài toán";
   if (pathname.startsWith("/groups")) return "Nhóm học tập";
+  if (pathname.startsWith("/learning")) return "Lộ trình học tập";
   if (pathname.startsWith("/collections")) return "Bộ sưu tập Chuyên đề";
   if (pathname.startsWith("/campaigns")) return "Giải đấu & Huy hiệu";
   if (pathname.startsWith("/bookmarks")) return "Sổ tay bài toán";

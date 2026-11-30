@@ -65,8 +65,10 @@ model profiles {
   point_transactions_point_transactions_created_byToprofiles point_transactions[] @relation("point_transactions_created_byToprofiles")
   point_transactions_point_transactions_user_idToprofiles    point_transactions[] @relation("point_transactions_user_idToprofiles")
   redemptions                                                redemptions[]
-  replies                                                    replies[]
+  replies                                                    replies[]                 @relation("replies_author")
+  replies_teacher_notes                                      replies[]                 @relation("replies_teacher_note_by")
   reply_upvotes                                              reply_upvotes[]
+  reply_explanation_votes                                    reply_explanation_votes[]
   threads                                                    threads[]
   thread_bookmarks                                           thread_bookmarks[]
   collections                                                collections[]
@@ -107,23 +109,33 @@ model redemptions {
   @@index([reward_id], map: "idx_redemptions_reward_id")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// Partial indexes managed in sql/schema.sql: idx_replies_best_explanation (UNIQUE on thread_id WHERE is_best_explanation = TRUE), idx_replies_teacher_note_by (teacher_note_by WHERE teacher_note_by IS NOT NULL).
 model replies {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  thread_id       String          @db.Uuid
-  author_id       String          @db.Uuid
-  parent_reply_id String?         @db.Uuid
-  content         String
-  image_urls      String[]        @default([])
-  is_accepted     Boolean         @default(false)
-  upvotes_count   Int             @default(0)
-  created_at      DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
-  profiles        profiles        @relation(fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  threads         threads         @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  parent_reply    replies?        @relation("ReplyToReply", fields: [parent_reply_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  child_replies   replies[]       @relation("ReplyToReply")
-  reply_upvotes   reply_upvotes[]
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  thread_id               String                    @db.Uuid
+  author_id               String                    @db.Uuid
+  parent_reply_id         String?                   @db.Uuid
+  content                 String
+  image_urls              String[]                  @default([])
+  is_accepted             Boolean                   @default(false)
+  upvotes_count           Int                       @default(0)
+  approach_label          String                    @default("")
+  is_best_explanation     Boolean                   @default(false)
+  explanation_votes_count Int                       @default(0)
+  teacher_note            String                    @default("")
+  teacher_note_by         String?                   @db.Uuid
+  teacher_note_at         DateTime?                 @db.Timestamptz(6)
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  profiles                profiles                  @relation("replies_author", fields: [author_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teacher_note_author     profiles?                 @relation("replies_teacher_note_by", fields: [teacher_note_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  threads                 threads                   @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  parent_reply            replies?                  @relation("ReplyToReply", fields: [parent_reply_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  child_replies           replies[]                 @relation("ReplyToReply")
+  reply_upvotes           reply_upvotes[]
+  reply_explanation_votes reply_explanation_votes[]
 
   @@index([thread_id, created_at], map: "idx_replies_thread_created")
   @@index([thread_id, is_accepted(sort: Desc), created_at], map: "idx_replies_thread_accepted_created")
@@ -140,6 +152,18 @@ model reply_upvotes {
   profiles   profiles @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([reply_id, user_id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reply_explanation_votes {
+  reply_id   String   @db.Uuid
+  user_id    String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  replies    replies  @relation(fields: [reply_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profiles   profiles @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([reply_id, user_id])
+  @@index([user_id, reply_id], map: "idx_reply_exp_votes_user")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

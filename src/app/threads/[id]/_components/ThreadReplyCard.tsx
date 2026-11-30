@@ -1,23 +1,22 @@
 "use client";
 
 import { memo, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Award,
-  Check,
   CheckCircle2,
+  Compass,
   CornerDownRight,
   Flag,
   Flame,
   Loader2,
   Pencil,
   Quote,
+  Sparkles,
   ThumbsUp,
   Trash2,
-  X,
 } from "lucide-react";
-import { deleteOwnReplyAction, updateReplyAction } from "@/app/actions/forum";
+import { deleteOwnReplyAction } from "@/app/actions/forum";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { MathContent } from "@/components/MathContent";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,18 +24,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { formatDateTimeVN } from "@/lib/format";
-import type { ReplyItem, ThreadStatus } from "@/lib/types";
+import type { ReplyItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const MathEditor = dynamic(
-  () => import("@/components/MathEditor").then((m) => m.MathEditor),
-  {
-    loading: () => <Skeleton className="h-32 w-full rounded-lg" />,
-  }
-);
+import { ReplyCollaborativeBar } from "./ReplyCollaborativeBar";
+import { ReplyEditForm } from "./ReplyEditForm";
+import { TeacherNoteEditor } from "./TeacherNoteEditor";
+import type { ThreadReplyActions, ThreadReplyContext } from "./reply-types";
 
 function isEdited(createdAt: string, updatedAt?: string): boolean {
   if (!updatedAt) return false;
@@ -44,159 +39,156 @@ function isEdited(createdAt: string, updatedAt?: string): boolean {
 }
 
 export interface ThreadReplyCardProps {
-  threadId: string;
   reply: ReplyItem;
   isNested?: boolean;
-  threadAuthorId: string;
-  viewerId: string | null;
-  isAdmin: boolean;
-  bountyPoints: number;
-  status: ThreadStatus;
-  isArticleThread: boolean;
-  isChallengeThread: boolean;
-  canChooseAccepted: boolean;
-  canAwardChallenge: boolean;
+  context: ThreadReplyContext;
+  actions: ThreadReplyActions;
   isUpvoting: boolean;
   isAccepting: boolean;
   isAwardingChallenge: boolean;
-  onRefresh: () => void;
-  onUpvote: (replyId: string) => void;
-  onRequestAccept: (reply: ReplyItem) => void;
-  onRequestAwardChallenge: (reply: ReplyItem) => void;
-  onReplyTo: (reply: ReplyItem) => void;
-  onQuote: (reply: ReplyItem) => void;
-  onRequestReport: (reply: ReplyItem) => void;
-  onFeedback: (
-    feedback: { type: "success" | "error"; text: string } | null
-  ) => void;
+  isVotingExplanation: boolean;
+  isMarkingBestExplanation: boolean;
+  isSavingTeacherNote: boolean;
 }
 
 export const ThreadReplyCard = memo(function ThreadReplyCard({
-  threadId,
   reply: r,
   isNested = false,
-  threadAuthorId,
-  viewerId,
-  isAdmin,
-  bountyPoints,
-  status,
-  isArticleThread,
-  isChallengeThread,
-  canChooseAccepted,
-  canAwardChallenge,
+  context,
+  actions,
   isUpvoting,
   isAccepting,
   isAwardingChallenge,
-  onRefresh,
-  onUpvote,
-  onRequestAccept,
-  onRequestAwardChallenge,
-  onReplyTo,
-  onQuote,
-  onRequestReport,
-  onFeedback,
+  isVotingExplanation,
+  isMarkingBestExplanation,
+  isSavingTeacherNote,
 }: ThreadReplyCardProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState("");
-  const [editImages, setEditImages] = useState<string[]>([]);
-  const [isUploadingEdit, setIsUploadingEdit] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [guestHint, setGuestHint] = useState(false);
+  const [guestHint, setGuestHint] = useState<"upvote" | "explanation" | null>(
+    null
+  );
+  const [teacherEditorOpen, setTeacherEditorOpen] = useState(false);
+  const [teacherEditorEpoch, setTeacherEditorEpoch] = useState(0);
 
+  const collaborativeEnabled = FEATURE_FLAGS.collaborativeSolving;
+  const {
+    threadId,
+    threadAuthorId,
+    viewerId,
+    isThreadOwner,
+    isAdmin,
+    bountyPoints,
+    status,
+    isArticleThread,
+    isChallengeThread,
+    canChooseAccepted,
+    canAwardChallenge,
+  } = context;
+
+  const isRootReply = !isNested && !r.parentReplyId;
   const isSelfReply = r.author.id === threadAuthorId;
   const isOptimistic = r.id.startsWith("optimistic-");
   const isOwner = viewerId === r.author.id;
+  const showBestHighlight =
+    collaborativeEnabled && !isArticleThread && r.isBestExplanation;
+  const showTeacherBlock =
+    collaborativeEnabled &&
+    !isOptimistic &&
+    !isEditing &&
+    (Boolean(r.teacherNote.trim()) || (isAdmin && teacherEditorOpen));
   const canMutateReply =
     !isOptimistic &&
     !r.isAccepted &&
     ((isOwner && status !== "closed") || isAdmin);
-  const canReplyOrQuote = !isOptimistic && Boolean(viewerId) && status !== "closed";
+  const canReplyOrQuote =
+    !isOptimistic && Boolean(viewerId) && status !== "closed";
+  const canReportReply =
+    FEATURE_FLAGS.communitySafety &&
+    Boolean(viewerId) &&
+    !isOwner &&
+    !isOptimistic;
+  const hasSecondaryActions =
+    canReplyOrQuote || canMutateReply || canReportReply;
 
-  function startEdit() {
-    setEditContent(r.content);
-    setEditImages(r.imageUrls);
-    setIsEditing(true);
-    onFeedback(null);
+  function openTeacherEditor() {
+    setTeacherEditorEpoch((prev) => prev + 1);
+    setTeacherEditorOpen(true);
   }
 
-  async function handleSaveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (isUploadingEdit) return;
-    setIsBusy(true);
-    try {
-      const res = await updateReplyAction({
-        replyId: r.id,
-        content: editContent,
-        imageUrls: editImages,
-      });
-      if (!res.ok) {
-        onFeedback({
-          type: "error",
-          text: res.error || "Không thể lưu chỉnh sửa bình luận.",
-        });
-        return;
-      }
-      setIsEditing(false);
-      onFeedback({ type: "success", text: "Đã cập nhật bình luận!" });
-      onRefresh();
-    } catch {
-      onFeedback({
-        type: "error",
-        text: "Không thể kết nối máy chủ khi lưu chỉnh sửa.",
-      });
-    } finally {
-      setIsBusy(false);
+  function toggleTeacherEditor() {
+    if (teacherEditorOpen) {
+      setTeacherEditorOpen(false);
+    } else {
+      openTeacherEditor();
     }
   }
 
   async function handleDeleteReply() {
-    setIsBusy(true);
+    setIsDeleting(true);
     try {
       const res = await deleteOwnReplyAction(r.id);
       if (!res.ok) {
-        onFeedback({
+        actions.onFeedback({
           type: "error",
           text: res.error || "Không thể xóa bình luận.",
         });
         return;
       }
       setConfirmDeleteOpen(false);
-      onFeedback({ type: "success", text: "Đã xóa bình luận." });
-      onRefresh();
+      actions.onFeedback({ type: "success", text: "Đã xóa bình luận." });
+      actions.onRefresh();
     } catch {
-      onFeedback({
+      actions.onFeedback({
         type: "error",
         text: "Không thể kết nối máy chủ khi xóa bình luận.",
       });
     } finally {
-      setIsBusy(false);
+      setIsDeleting(false);
     }
   }
 
   return (
     <>
       <Card
+        id={`reply-${r.id}`}
         className={cn(
+          "scroll-mt-20",
           isNested ? "bg-muted/25 p-4 sm:p-5" : "p-5 sm:p-6",
-          r.isAccepted && "border-2 border-success bg-success-surface/50",
+          r.isAccepted
+            ? "border-2 border-success bg-success-surface/50"
+            : showBestHighlight
+              ? "border-primary/50 bg-primary/[0.06] dark:border-primary/60 dark:bg-primary/[0.12]"
+              : "",
           isOptimistic && "opacity-80"
         )}
       >
         <div className="space-y-3.5">
-          {r.isAccepted && (
-            <div>
-              <Badge variant="successSolid">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {isChallengeThread
-                  ? `Bài nộp Thử thách đạt đúng (+${bountyPoints} điểm)`
-                  : `Lời giải đúng được chọn (+${bountyPoints} điểm)`}
-              </Badge>
+          {(r.isAccepted || showBestHighlight) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {r.isAccepted && (
+                <Badge variant="successSolid">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isChallengeThread
+                    ? `Bài nộp Thử thách đạt đúng (+${bountyPoints} điểm)`
+                    : `Lời giải đúng được chọn (+${bountyPoints} điểm)`}
+                </Badge>
+              )}
+              {showBestHighlight && (
+                <Badge
+                  variant="subtle"
+                  className="border-primary/35 bg-primary/15 font-semibold text-primary dark:border-primary/45 dark:bg-primary/20"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Dễ hiểu nhất
+                </Badge>
+              )}
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Avatar className={isNested ? "h-5 w-5" : "h-6 w-6"}>
                 <AvatarImage
                   src={r.author.avatarUrl ?? undefined}
@@ -231,9 +223,19 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                       : "Tác giả đề bài"}
                 </Badge>
               )}
+              {collaborativeEnabled && !isArticleThread && r.approachLabel && (
+                <Badge
+                  variant="subtle"
+                  title={r.approachLabel}
+                  className="max-w-full min-w-0 border-primary/25 bg-primary/10 text-primary"
+                >
+                  <Compass className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{r.approachLabel}</span>
+                </Badge>
+              )}
             </div>
 
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs tabular-nums text-muted-foreground">
               {isOptimistic ? "Đang gửi..." : formatDateTimeVN(r.createdAt)}
               {!isOptimistic && isEdited(r.createdAt, r.updatedAt) && (
                 <span className="ml-1 italic">(đã chỉnh sửa)</span>
@@ -244,45 +246,35 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
           <Separator />
 
           {isEditing ? (
-            <form
-              onSubmit={(e) => void handleSaveEdit(e)}
-              className="space-y-3"
-            >
-              <MathEditor
-                value={editContent}
-                onChange={setEditContent}
-                imageUrls={editImages}
-                onChangeImages={setEditImages}
-                onUploadingChange={setIsUploadingEdit}
-                rows={4}
-              />
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => setIsEditing(false)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Hủy
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isBusy || isUploadingEdit}
-                >
-                  {isBusy ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Check className="h-3.5 w-3.5" />
-                  )}
-                  Lưu
-                </Button>
-              </div>
-            </form>
+            <ReplyEditForm
+              replyId={r.id}
+              initialContent={r.content}
+              initialImageUrls={r.imageUrls}
+              onSaved={() => {
+                setIsEditing(false);
+                actions.onRefresh();
+              }}
+              onCancel={() => setIsEditing(false)}
+              onFeedback={actions.onFeedback}
+            />
           ) : (
             <MathContent content={r.content} imageUrls={r.imageUrls} />
+          )}
+
+          {showTeacherBlock && (
+            <TeacherNoteEditor
+              replyId={r.id}
+              teacherNote={r.teacherNote}
+              teacherNoteByName={r.teacherNoteByName}
+              teacherNoteAt={r.teacherNoteAt}
+              isAdmin={isAdmin}
+              isOpen={teacherEditorOpen}
+              editorEpoch={teacherEditorEpoch}
+              isSaving={isSavingTeacherNote}
+              onOpenEditor={openTeacherEditor}
+              onCloseEditor={() => setTeacherEditorOpen(false)}
+              onSave={actions.onSaveTeacherNote}
+            />
           )}
 
           {!isOptimistic && !isEditing && (
@@ -295,12 +287,13 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                     variant={r.viewerHasUpvoted ? "default" : "outline"}
                     disabled={isUpvoting}
                     aria-pressed={r.viewerHasUpvoted}
+                    className="tabular-nums"
                     onClick={() => {
                       if (!viewerId) {
-                        setGuestHint(true);
+                        setGuestHint("upvote");
                         return;
                       }
-                      onUpvote(r.id);
+                      actions.onUpvote(r.id);
                     }}
                   >
                     <ThumbsUp className="size-3.5" aria-hidden="true" />
@@ -308,26 +301,53 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                     {r.upvotesCount})
                   </Button>
 
+                  {collaborativeEnabled && (
+                    <ReplyCollaborativeBar
+                      reply={r}
+                      isNested={isNested}
+                      isArticleThread={isArticleThread}
+                      viewerId={viewerId}
+                      isOwner={isOwner}
+                      isThreadOwner={isThreadOwner}
+                      isAdmin={isAdmin}
+                      status={status}
+                      isVotingExplanation={isVotingExplanation}
+                      isMarkingBestExplanation={isMarkingBestExplanation}
+                      teacherEditorOpen={teacherEditorOpen}
+                      onRequireLogin={() => setGuestHint("explanation")}
+                      onToggleExplanationVote={actions.onToggleExplanationVote}
+                      onMarkBestExplanation={actions.onMarkBestExplanation}
+                      onToggleTeacherEditor={toggleTeacherEditor}
+                    />
+                  )}
+
+                  {hasSecondaryActions && (
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-4 w-px bg-border sm:inline-block"
+                    />
+                  )}
+
                   {canReplyOrQuote && (
                     <>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => onReplyTo(r)}
+                        onClick={() => actions.onReplyTo(r)}
                         className="text-xs text-muted-foreground hover:text-foreground"
                       >
-                        <CornerDownRight className="h-3.5 w-3.5" />
+                        <CornerDownRight className="h-3.5 w-3.5" aria-hidden="true" />
                         Trả lời
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => onQuote(r)}
+                        onClick={() => actions.onQuote(r)}
                         className="text-xs text-muted-foreground hover:text-foreground"
                       >
-                        <Quote className="h-3.5 w-3.5" />
+                        <Quote className="h-3.5 w-3.5" aria-hidden="true" />
                         Trích dẫn
                       </Button>
                     </>
@@ -339,52 +359,52 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        disabled={isBusy}
-                        onClick={startEdit}
+                        disabled={isDeleting}
+                        onClick={() => {
+                          actions.onFeedback(null);
+                          setIsEditing(true);
+                        }}
                         className="text-xs text-muted-foreground hover:text-foreground"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         Sửa
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        disabled={isBusy}
+                        disabled={isDeleting}
                         onClick={() => setConfirmDeleteOpen(true)}
                         className="text-xs text-muted-foreground hover:text-destructive"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Xóa
                       </Button>
                     </>
                   )}
 
-                  {FEATURE_FLAGS.communitySafety &&
-                    viewerId &&
-                    !isOwner &&
-                    !isOptimistic && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onRequestReport(r)}
-                        aria-label={`Báo cáo bình luận của ${r.author.displayName}`}
-                        title="Báo cáo bình luận vi phạm"
-                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                      >
-                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Báo cáo</span>
-                      </Button>
-                    )}
+                  {canReportReply && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => actions.onRequestReport(r)}
+                      aria-label={`Báo cáo bình luận của ${r.author.displayName}`}
+                      title="Báo cáo bình luận vi phạm"
+                      className="text-xs text-muted-foreground hover:text-destructive"
+                    >
+                      <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Báo cáo</span>
+                    </Button>
+                  )}
                 </div>
 
-                {canChooseAccepted && !isSelfReply && !isNested && (
+                {canChooseAccepted && !isSelfReply && isRootReply && (
                   <Button
                     size="sm"
                     variant="success"
                     disabled={isAccepting}
-                    onClick={() => onRequestAccept(r)}
+                    onClick={() => actions.onRequestAccept(r)}
                   >
                     {isAccepting ? (
                       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -395,23 +415,23 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                   </Button>
                 )}
 
-                {canAwardChallenge && !r.isAccepted && !isSelfReply && !isNested && (
+                {canAwardChallenge && !r.isAccepted && !isSelfReply && isRootReply && (
                   <Button
                     size="sm"
                     variant="bounty"
                     disabled={isAwardingChallenge}
-                    onClick={() => onRequestAwardChallenge(r)}
+                    onClick={() => actions.onRequestAwardChallenge(r)}
                   >
                     {isAwardingChallenge ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     ) : (
-                      <Flame className="h-3.5 w-3.5" />
+                      <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
                     Chấm đúng Thử thách (+{bountyPoints}đ)
                   </Button>
                 )}
 
-                {canChooseAccepted && isSelfReply && !isNested && (
+                {canChooseAccepted && isSelfReply && isRootReply && (
                   <span className="text-xs italic text-muted-foreground">
                     (Không thể tự chọn lời giải của chính người đăng đề để cộng
                     điểm)
@@ -428,7 +448,9 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
                   >
                     đăng nhập
                   </Link>{" "}
-                  để bấm cảm ơn lời giải này.
+                  {guestHint === "explanation"
+                    ? "để bình chọn lời giải dễ hiểu."
+                    : "để bấm cảm ơn lời giải này."}
                 </p>
               )}
             </>
@@ -443,7 +465,7 @@ export const ThreadReplyCard = memo(function ThreadReplyCard({
         description="Bình luận cùng các trả lời con và ảnh đính kèm (nếu có) sẽ bị xóa vĩnh viễn."
         confirmLabel="Xóa bình luận"
         confirmVariant="destructive"
-        isLoading={isBusy}
+        isLoading={isDeleting}
         onConfirm={handleDeleteReply}
       />
     </>

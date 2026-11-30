@@ -1,5 +1,14 @@
 import { getSupabaseSecretKey, getSupabaseUrl } from "./env";
 
+export interface ThreadBroadcastPatch {
+  replyId: string;
+  explanationVotesCount?: number;
+  isBestExplanation?: boolean;
+  teacherNote?: string;
+  teacherNoteByName?: string | null;
+  teacherNoteAt?: string | null;
+}
+
 /**
  * Gửi tín hiệu Realtime Broadcast từ phía Server qua HTTP REST API của Supabase
  * (Chạy nền không chặn phản hồi — đảm bảo mọi trình duyệt đang mở bài toán đều nhận được tín hiệu cập nhật kể cả khi người gửi vừa đóng tab)
@@ -9,6 +18,7 @@ export async function broadcastThreadEventFromServer(params: {
   kind: "new_reply" | "answer_accepted" | "upvote_changed" | "moderated";
   senderId?: string;
   senderName?: string;
+  patch?: ThreadBroadcastPatch;
 }): Promise<void> {
   const url = getSupabaseUrl();
   const secretKey = getSupabaseSecretKey();
@@ -31,6 +41,7 @@ export async function broadcastThreadEventFromServer(params: {
               kind: params.kind,
               senderId: params.senderId,
               senderName: params.senderName,
+              ...(params.patch ? { patch: params.patch } : {}),
               at: Date.now(),
             },
           },

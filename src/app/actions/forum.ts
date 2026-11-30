@@ -9,6 +9,12 @@ import {
   recordActivity,
 } from "@/lib/activity-service";
 import { CACHE_TAGS, getStudyGroupCacheTag } from "@/lib/cache-tags";
+import {
+  sanitizeApproachLabel,
+  validateExplanationVoteEligibility,
+  validateMarkBestExplanation,
+  validateTeacherNoteInput,
+} from "@/lib/collaborative-rules";
 import { getSql } from "@/lib/db";
 import { isDatabaseConfigured } from "@/lib/env";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -289,6 +295,7 @@ export async function createReplyAction(input: {
   content: string;
   imageUrls: string[];
   parentReplyId?: string | null;
+  approachLabel?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   if (!isDatabaseConfigured()) {
     return {
@@ -411,14 +418,31 @@ export async function createReplyAction(input: {
         parentAuthorId = String(pRow.author_id);
       }
 
+      const isArticleThread =
+        threadType === "news" || threadType === "research";
+      const sanitizedApproach =
+        isFeatureEnabled("collaborativeSolving") &&
+        !isArticleThread &&
+        resolvedParentId === null
+          ? sanitizeApproachLabel(input.approachLabel)
+          : "";
+
       const insertedReply = await tx`
-        INSERT INTO public.replies (thread_id, author_id, parent_reply_id, content, image_urls)
+        INSERT INTO public.replies (
+          thread_id,
+          author_id,
+          parent_reply_id,
+          content,
+          image_urls,
+          approach_label
+        )
         VALUES (
           ${input.threadId},
           ${user.id},
           ${resolvedParentId}::uuid,
           ${content || "(Xem lời giải chi tiết trong hình ảnh đính kèm)"},
-          ${sql.array(safeImageUrls)}
+          ${sql.array(safeImageUrls)},
+          ${sanitizedApproach}
         )
         RETURNING id
       `;
@@ -1146,6 +1170,533 @@ export async function deleteOwnReplyAction(
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Không thể xóa bình luận.",
+    };
+  }
+}
+
+export async function toggleBestExplanationVoteAction(
+  replyId: string
+): Promise<{
+  ok: boolean;
+  voted?: boolean;
+  explanationVotesCount?: number;
+  error?: string;
+}> {
+  if (!isFeatureEnabled("collaborativeSolving")) {
+    return { ok: false, error: "Tính năng giải bài cộng tác hiện đang tạm tắt." };
+  }
+  if (!isDatabaseConfigured()) {
+    return { ok: false, error: "Chưa kết nối cơ sở dữ liệu." };
+  }
+  if (!UUID_REGEX.test(replyId)) {
+    return { ok: false, error: "Mã bình luận không hợp lệ." };
+  }
+
+  const user = await getCurrentUserProfile();
+  if (!user) {
+    return { ok: false, error: "Vui lòng đăng nhập để bình chọn Lời giải dễ hiểu." };
+  }
+  if (user.isBanned) {
+    return { ok: false, error: "Tài khoản của bạn đang tạm khóa." };
+  }
+
+  const rate = checkRateLimit(`expvote:${user.id}`, {
+    maxRequests: 60,
+    windowMs: 5 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${rate.retryAfterSeconds} giây.`,
+    };
+  }
+
+  try {
+    const sql = getSql();
+    const safetyEnabled = isFeatureEnabled("communitySafety");
+    const rows = await sql`
+      SELECT
+        r.id,
+        r.thread_id,
+        r.author_id,
+        r.parent_reply_id,
+        p.role AS author_role,
+        t.author_id AS thread_author_id,
+        t.thread_type,
+        t.status AS thread_status,
+        t.challenge_ends_at,
+        pr.author_id AS parent_author_id,
+        pp.role AS parent_author_role,
+        (
+          ${safetyEnabled}::boolean = TRUE
+          AND EXISTS (
+            SELECT 1
+            FROM public.user_blocks ub
+            WHERE (ub.blocker_id = ${user.id}::uuid AND ub.blocked_id = r.author_id)
+               OR (ub.blocker_id = r.author_id AND ub.blocked_id = ${user.id}::uuid AND ub.mode = 'block')
+          )
+        ) AS is_blocked_or_muted
+      FROM public.replies r
+      JOIN public.profiles p ON p.id = r.author_id
+      JOIN public.threads t ON t.id = r.thread_id
+      LEFT JOIN public.replies pr ON pr.id = r.parent_reply_id
+      LEFT JOIN public.profiles pp ON pp.id = pr.author_id
+      WHERE r.id = ${replyId}::uuid
+      LIMIT 1
+    `;
+    if (rows.length === 0) {
+      return { ok: false, error: "Không tìm thấy bình luận này." };
+    }
+
+    const row = rows[0];
+    const threadId = String(row.thread_id);
+    const threadType = normalizeThreadType(row.thread_type);
+    const threadStatus =
+      (row.thread_status as "open" | "solved" | "closed") ?? "open";
+    const challengeEndsAt = row.challenge_ends_at
+      ? new Date(String(row.challenge_ends_at)).toISOString()
+      : null;
+    const blindActive = isChallengeBlindActive(
+      threadType,
+      threadStatus,
+      challengeEndsAt
+    );
+
+    const eligibility = validateExplanationVoteEligibility({
+      viewerId: user.id,
+      viewerRole: user.role,
+      viewerBanned: user.isBanned,
+      replyAuthorId: String(row.author_id),
+      replyAuthorRole: row.author_role === "admin" ? "admin" : "student",
+      threadAuthorId: String(row.thread_author_id),
+      isBlindActive: blindActive,
+      parentReplyId: row.parent_reply_id ? String(row.parent_reply_id) : null,
+      parentAuthorId: row.parent_author_id
+        ? String(row.parent_author_id)
+        : null,
+      parentAuthorRole:
+        row.parent_author_role === "admin"
+          ? "admin"
+          : row.parent_author_role === "student"
+            ? "student"
+            : null,
+      isAuthorBlockedOrMuted: Boolean(row.is_blocked_or_muted),
+    });
+
+    if (!eligibility.ok) {
+      return { ok: false, error: eligibility.error };
+    }
+
+    if (threadType === "news" || threadType === "research") {
+      return {
+        ok: false,
+        error: "Bình chọn Lời giải dễ hiểu chỉ áp dụng cho bài toán và thử thách.",
+      };
+    }
+
+    // Gộp DELETE / INSERT + UPDATE bộ đếm vào 1 câu CTE nguyên tử duy nhất (không giữ FOR UPDATE qua nhiều round-trip)
+    const toggledRows = await sql`
+      WITH deleted AS (
+        DELETE FROM public.reply_explanation_votes
+        WHERE reply_id = ${replyId}::uuid AND user_id = ${user.id}::uuid
+        RETURNING reply_id
+      ),
+      inserted AS (
+        INSERT INTO public.reply_explanation_votes (reply_id, user_id)
+        SELECT ${replyId}::uuid, ${user.id}::uuid
+        WHERE NOT EXISTS (SELECT 1 FROM deleted)
+        ON CONFLICT (reply_id, user_id) DO NOTHING
+        RETURNING reply_id
+      ),
+      delta AS (
+        SELECT
+          CASE
+            WHEN EXISTS (SELECT 1 FROM deleted) THEN -1
+            WHEN EXISTS (SELECT 1 FROM inserted) THEN 1
+            ELSE 0
+          END AS diff,
+          NOT EXISTS (SELECT 1 FROM deleted) AS voted
+      ),
+      updated AS (
+        UPDATE public.replies r
+        SET explanation_votes_count = GREATEST(0, r.explanation_votes_count + d.diff)
+        FROM delta d
+        WHERE r.id = ${replyId}::uuid
+        RETURNING r.explanation_votes_count
+      )
+      SELECT u.explanation_votes_count, d.voted
+      FROM updated u
+      CROSS JOIN delta d
+    `;
+
+    if (toggledRows.length === 0) {
+      return { ok: false, error: "Không tìm thấy bình luận này." };
+    }
+
+    const voted = Boolean(toggledRows[0].voted);
+    const explanationVotesCount = Number(
+      toggledRows[0].explanation_votes_count ?? 0
+    );
+
+    after(async () => {
+      await broadcastThreadEventFromServer({
+        threadId,
+        kind: "upvote_changed",
+        senderId: user.id,
+        senderName: user.displayName,
+        patch: {
+          replyId,
+          explanationVotesCount,
+        },
+      });
+    });
+
+    return {
+      ok: true,
+      voted,
+      explanationVotesCount,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Không thể cập nhật bình chọn Lời giải dễ hiểu.",
+    };
+  }
+}
+
+export async function markBestExplanationAction(
+  replyId: string,
+  value: boolean
+): Promise<{ ok: boolean; isBestExplanation?: boolean; error?: string }> {
+  if (!isFeatureEnabled("collaborativeSolving")) {
+    return { ok: false, error: "Tính năng giải bài cộng tác hiện đang tạm tắt." };
+  }
+  if (!isDatabaseConfigured()) {
+    return { ok: false, error: "Chưa kết nối cơ sở dữ liệu." };
+  }
+  if (!UUID_REGEX.test(replyId)) {
+    return { ok: false, error: "Mã bình luận không hợp lệ." };
+  }
+
+  const user = await getCurrentUserProfile();
+  if (!user) {
+    return {
+      ok: false,
+      error: "Vui lòng đăng nhập để đánh dấu Lời giải dễ hiểu nhất.",
+    };
+  }
+  if (user.isBanned) {
+    return { ok: false, error: "Tài khoản của bạn đang tạm khóa." };
+  }
+
+  const rate = checkRateLimit(`bestexp:${user.id}`, {
+    maxRequests: 30,
+    windowMs: 5 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${rate.retryAfterSeconds} giây.`,
+    };
+  }
+
+  const nextValue = Boolean(value);
+
+  try {
+    const sql = getSql();
+    const result = await sql.begin(async (tx) => {
+      const rows = await tx`
+        SELECT
+          r.id,
+          r.thread_id,
+          r.author_id,
+          r.parent_reply_id,
+          p.role AS author_role,
+          t.author_id AS thread_author_id,
+          t.thread_type,
+          t.status AS thread_status,
+          t.challenge_ends_at,
+          pr.author_id AS parent_author_id,
+          pp.role AS parent_author_role
+        FROM public.replies r
+        JOIN public.profiles p ON p.id = r.author_id
+        JOIN public.threads t ON t.id = r.thread_id
+        LEFT JOIN public.replies pr ON pr.id = r.parent_reply_id
+        LEFT JOIN public.profiles pp ON pp.id = pr.author_id
+        WHERE r.id = ${replyId}::uuid
+        FOR UPDATE OF t
+      `;
+      if (rows.length === 0) {
+        return { ok: false as const, error: "Không tìm thấy bình luận này." };
+      }
+
+      const row = rows[0];
+      const threadId = String(row.thread_id);
+      const threadType = normalizeThreadType(row.thread_type);
+      const threadStatus =
+        (row.thread_status as "open" | "solved" | "closed") ?? "open";
+      const challengeEndsAt = row.challenge_ends_at
+        ? new Date(String(row.challenge_ends_at)).toISOString()
+        : null;
+      const blindActive = isChallengeBlindActive(
+        threadType,
+        threadStatus,
+        challengeEndsAt
+      );
+
+      const check = validateMarkBestExplanation({
+        callerId: user.id,
+        callerRole: user.role,
+        callerBanned: user.isBanned,
+        threadAuthorId: String(row.thread_author_id),
+        threadStatus,
+        isBlindActive: blindActive,
+        replyAuthorId: String(row.author_id),
+        replyAuthorRole: row.author_role === "admin" ? "admin" : "student",
+        parentReplyId: row.parent_reply_id ? String(row.parent_reply_id) : null,
+        parentAuthorId: row.parent_author_id
+          ? String(row.parent_author_id)
+          : null,
+        parentAuthorRole:
+          row.parent_author_role === "admin"
+            ? "admin"
+            : row.parent_author_role === "student"
+              ? "student"
+              : null,
+        value: nextValue,
+      });
+
+      if (!check.ok) {
+        return { ok: false as const, error: check.error };
+      }
+
+      if (threadType === "news" || threadType === "research") {
+        return {
+          ok: false as const,
+          error:
+            "Đánh dấu Lời giải dễ hiểu nhất chỉ áp dụng cho bài toán và thử thách.",
+        };
+      }
+
+      if (nextValue) {
+        await tx`
+          UPDATE public.replies
+          SET is_best_explanation = FALSE
+          WHERE thread_id = ${threadId}::uuid
+            AND is_best_explanation = TRUE
+            AND id <> ${replyId}::uuid
+        `;
+      }
+
+      await tx`
+        UPDATE public.replies
+        SET is_best_explanation = ${nextValue}
+        WHERE id = ${replyId}::uuid
+      `;
+
+      return { ok: true as const, threadId };
+    });
+
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+
+    after(async () => {
+      await broadcastThreadEventFromServer({
+        threadId: result.threadId,
+        kind: "moderated",
+        senderId: user.id,
+        senderName: user.displayName,
+        patch: {
+          replyId,
+          isBestExplanation: nextValue,
+        },
+      });
+    });
+    revalidateTag(CACHE_TAGS.threadDetail);
+
+    return { ok: true, isBestExplanation: nextValue };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Không thể cập nhật Lời giải dễ hiểu nhất.",
+    };
+  }
+}
+
+export async function saveTeacherNoteAction(
+  replyId: string,
+  note: string
+): Promise<{
+  ok: boolean;
+  teacherNote?: string;
+  teacherNoteByName?: string | null;
+  teacherNoteAt?: string | null;
+  error?: string;
+}> {
+  if (!isFeatureEnabled("collaborativeSolving")) {
+    return { ok: false, error: "Tính năng giải bài cộng tác hiện đang tạm tắt." };
+  }
+  if (!isDatabaseConfigured()) {
+    return { ok: false, error: "Chưa kết nối cơ sở dữ liệu." };
+  }
+  if (!UUID_REGEX.test(replyId)) {
+    return { ok: false, error: "Mã bình luận không hợp lệ." };
+  }
+
+  const user = await getCurrentUserProfile();
+  if (!user) {
+    return { ok: false, error: "Vui lòng đăng nhập để thực hiện thao tác này." };
+  }
+  if (user.isBanned) {
+    return { ok: false, error: "Tài khoản của bạn đang tạm khóa." };
+  }
+  if (user.role !== "admin") {
+    return {
+      ok: false,
+      error: "Chỉ Quản trị viên / Giáo viên mới có quyền thêm nhận xét lời giải.",
+    };
+  }
+
+  const rate = checkRateLimit(`teachernote:${user.id}`, {
+    maxRequests: 40,
+    windowMs: 5 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${rate.retryAfterSeconds} giây.`,
+    };
+  }
+
+  const validated = validateTeacherNoteInput(note);
+  if (!validated.ok) {
+    return { ok: false, error: validated.error };
+  }
+
+  try {
+    const sql = getSql();
+    const result = await sql.begin(async (tx) => {
+      const rows = await tx`
+        SELECT r.id, r.thread_id, r.author_id, t.title AS thread_title
+        FROM public.replies r
+        JOIN public.threads t ON t.id = r.thread_id
+        WHERE r.id = ${replyId}::uuid
+        FOR UPDATE OF r
+      `;
+      if (rows.length === 0) {
+        return { ok: false as const, error: "Không tìm thấy bình luận này." };
+      }
+
+      const row = rows[0];
+      const threadId = String(row.thread_id);
+      const replyAuthorId = String(row.author_id);
+      const threadTitle = String(row.thread_title);
+
+      if (validated.note.length === 0) {
+        await tx`
+          UPDATE public.replies
+          SET
+            teacher_note = '',
+            teacher_note_by = NULL,
+            teacher_note_at = NULL
+          WHERE id = ${replyId}::uuid
+        `;
+        return {
+          ok: true as const,
+          threadId,
+          replyAuthorId,
+          threadTitle,
+          teacherNote: "",
+          teacherNoteByName: null,
+          teacherNoteAt: null,
+        };
+      }
+
+      const updated = await tx`
+        UPDATE public.replies
+        SET
+          teacher_note = ${validated.note},
+          teacher_note_by = ${user.id}::uuid,
+          teacher_note_at = NOW()
+        WHERE id = ${replyId}::uuid
+        RETURNING teacher_note_at
+      `;
+
+      const teacherNoteAt = updated[0]?.teacher_note_at
+        ? new Date(String(updated[0].teacher_note_at)).toISOString()
+        : new Date().toISOString();
+
+      return {
+        ok: true as const,
+        threadId,
+        replyAuthorId,
+        threadTitle,
+        teacherNote: validated.note,
+        teacherNoteByName: user.displayName,
+        teacherNoteAt,
+      };
+    });
+
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+
+    after(async () => {
+      const tasks: Promise<unknown>[] = [
+        broadcastThreadEventFromServer({
+          threadId: result.threadId,
+          kind: "moderated",
+          senderId: user.id,
+          senderName: user.displayName,
+          patch: {
+            replyId,
+            teacherNote: result.teacherNote,
+            teacherNoteByName: result.teacherNoteByName,
+            teacherNoteAt: result.teacherNoteAt,
+          },
+        }),
+      ];
+
+      if (
+        result.teacherNote.length > 0 &&
+        result.replyAuthorId !== user.id
+      ) {
+        tasks.push(
+          createNotification({
+            userId: result.replyAuthorId,
+            type: "new_reply",
+            title: `${user.displayName} (Giáo viên) vừa nhận xét lời giải của bạn`,
+            body: `${result.threadTitle.slice(0, 80)} — ${result.teacherNote.slice(0, 140)}`,
+            href: `/threads/${result.threadId}#reply-${replyId}`,
+          })
+        );
+      }
+
+      await Promise.all(tasks);
+    });
+
+    revalidateTag(CACHE_TAGS.threadDetail);
+
+    return {
+      ok: true,
+      teacherNote: result.teacherNote,
+      teacherNoteByName: result.teacherNoteByName,
+      teacherNoteAt: result.teacherNoteAt,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Không thể lưu nhận xét của Giáo viên.",
     };
   }
 }

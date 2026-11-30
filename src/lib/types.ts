@@ -102,6 +102,13 @@ export interface ReplyItem {
   isAccepted: boolean;
   upvotesCount: number;
   viewerHasUpvoted: boolean;
+  approachLabel: string;
+  isBestExplanation: boolean;
+  explanationVotesCount: number;
+  viewerVotedBestExplanation: boolean;
+  teacherNote: string;
+  teacherNoteByName: string | null;
+  teacherNoteAt: string | null;
   createdAt: string;
   updatedAt?: string;
   author: {

@@ -2,6 +2,7 @@ export const CACHE_TAGS = {
   siteSettings: "site-settings",
   categories: "categories",
   threads: "threads",
+  threadDetail: "thread-detail",
   leaderboard: "leaderboard",
   rewards: "rewards",
   feedbacks: "feedbacks",

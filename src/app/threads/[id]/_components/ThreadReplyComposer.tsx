@@ -10,14 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buildReplyDraftKey, useMathDraft } from "@/hooks/useMathDraft";
+import { sanitizeApproachLabel } from "@/lib/collaborative-rules";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import type { ReplyItem, ThreadStatus, UserProfile } from "@/lib/types";
+import { ApproachSelector } from "./ApproachSelector";
 
 const MathEditor = dynamic(
   () => import("@/components/MathEditor").then((m) => m.MathEditor),
-  {
-    loading: () => <Skeleton className="h-[460px] w-full rounded-xl" />,
-  }
+  { loading: () => <Skeleton className="h-[460px] w-full rounded-xl" /> }
 );
 
 interface ThreadReplyComposerProps {
@@ -36,6 +36,7 @@ interface ThreadReplyComposerProps {
     content: string;
     imageUrls: string[];
     parentReplyId?: string | null;
+    approachLabel?: string;
   }) => Promise<void>;
 }
 
@@ -56,13 +57,15 @@ export function ThreadReplyComposer({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [content, setContent] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [approachLabel, setApproachLabel] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const showApproachSelector =
+    isFeatureEnabled("collaborativeSolving") && !isArticleThread && !replyTarget;
+
   const handleRestoreDraft = useCallback((savedContent: string) => {
-    if (typeof savedContent === "string") {
-      setContent(savedContent);
-    }
+    if (typeof savedContent === "string") setContent(savedContent);
   }, []);
 
   const { restoredAt, hasSavedDraft, dismissRestoredNotice, clearDraft } =
@@ -77,11 +80,6 @@ export function ThreadReplyComposer({
       isEmpty: (val) => !val.trim(),
       onRestore: handleRestoreDraft,
     });
-
-  function handleDiscardDraft() {
-    clearDraft();
-    setContent("");
-  }
 
   useEffect(() => {
     if (!replyTarget) return;
@@ -111,31 +109,50 @@ export function ThreadReplyComposer({
         content,
         imageUrls,
         parentReplyId: replyTarget?.parentReplyId ?? replyTarget?.id ?? null,
+        approachLabel: showApproachSelector
+          ? sanitizeApproachLabel(approachLabel)
+          : undefined,
       });
       clearDraft();
       setContent("");
       setImageUrls([]);
+      setApproachLabel("");
       onClearReplyTarget();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể gửi lời giải."
-      );
+      setError(err instanceof Error ? err.message : "Không thể gửi lời giải.");
     }
   }
+
+  const heading = isChallengeThread
+    ? isBlindChallenge
+      ? "Nộp bài giải Thử thách Tuần (chế độ ẩn)"
+      : "Thảo luận & chia sẻ lời giải Thử thách"
+    : isArticleThread
+      ? "Bình luận & trao đổi về bài viết"
+      : "Gửi lời giải hoặc trao đổi thêm";
+
+  const placeholder =
+    isChallengeThread && isBlindChallenge
+      ? "Nhập lời giải Thử thách Tuần (hỗ trợ LaTeX, khối :::hint / :::solution, đồ thị SVG & dán ảnh Ctrl+V). Bài nộp sẽ được giữ kín tới khi hết giờ..."
+      : isArticleThread
+        ? "Nhập bình luận hoặc trao đổi thêm về bài viết (hỗ trợ LaTeX & dán ảnh Ctrl+V)..."
+        : "Nhập lời giải hoặc trao đổi... Hỗ trợ :::hint, :::solution, ```graph và nhắc tên @[Tên]!";
+
+  const submitLabel = isUploading
+    ? "Đang tải ảnh lên..."
+    : replyTarget
+      ? "Gửi phản hồi"
+      : isChallengeThread && isBlindChallenge
+        ? "Nộp bài giải ẩn"
+        : isArticleThread
+          ? "Gửi bình luận"
+          : "Gửi lời giải";
 
   return (
     <div ref={containerRef}>
       <Card className="p-5 sm:p-7">
         <div className="space-y-4">
-          <h3 className="heading-3">
-            {isChallengeThread
-              ? isBlindChallenge
-                ? "Nộp bài giải Thử thách Tuần (chế độ ẩn)"
-                : "Thảo luận & chia sẻ lời giải Thử thách"
-              : isArticleThread
-                ? "Bình luận & trao đổi về bài viết"
-                : "Gửi lời giải hoặc trao đổi thêm"}
-          </h3>
+          <h3 className="heading-3">{heading}</h3>
 
           {status === "closed" ? (
             <p className="text-sm text-muted-foreground">
@@ -170,7 +187,10 @@ export function ThreadReplyComposer({
               {restoredAt !== null && (
                 <DraftRestoreNotice
                   restoredAt={restoredAt}
-                  onDiscard={handleDiscardDraft}
+                  onDiscard={() => {
+                    clearDraft();
+                    setContent("");
+                  }}
                   onDismiss={dismissRestoredNotice}
                 />
               )}
@@ -195,6 +215,14 @@ export function ThreadReplyComposer({
                 </div>
               )}
 
+              {showApproachSelector && (
+                <ApproachSelector
+                  value={approachLabel}
+                  onChange={setApproachLabel}
+                  disabled={isSubmitting}
+                />
+              )}
+
               <MathEditor
                 value={content}
                 onChange={setContent}
@@ -202,13 +230,7 @@ export function ThreadReplyComposer({
                 onChangeImages={setImageUrls}
                 onUploadingChange={setIsUploading}
                 rows={14}
-                placeholder={
-                  isChallengeThread && isBlindChallenge
-                    ? "Nhập lời giải Thử thách Tuần (hỗ trợ LaTeX, khối :::hint / :::solution, đồ thị SVG & dán ảnh Ctrl+V). Bài nộp sẽ được giữ kín tới khi hết giờ..."
-                    : isArticleThread
-                      ? "Nhập bình luận hoặc trao đổi thêm về bài viết (hỗ trợ LaTeX & dán ảnh Ctrl+V)..."
-                      : "Nhập lời giải hoặc trao đổi... Hỗ trợ :::hint, :::solution, ```graph và nhắc tên @[Tên]!"
-                }
+                placeholder={placeholder}
               />
               {error && <Alert variant="destructive">{error}</Alert>}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -229,15 +251,7 @@ export function ThreadReplyComposer({
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
-                  {isUploading
-                    ? "Đang tải ảnh lên..."
-                    : replyTarget
-                      ? "Gửi phản hồi"
-                      : isChallengeThread && isBlindChallenge
-                        ? "Nộp bài giải ẩn"
-                        : isArticleThread
-                          ? "Gửi bình luận"
-                          : "Gửi lời giải"}
+                  {submitLabel}
                 </Button>
               </div>
             </form>

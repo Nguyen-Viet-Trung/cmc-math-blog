@@ -824,11 +824,150 @@ export async function incrementThreadViewCount(
   return rows.length > 0;
 }
 
+function mapReplyRow(
+  r: Record<string, unknown>,
+  collaborativeEnabled: boolean
+): ReplyItem {
+  const teacherNote = collaborativeEnabled ? String(r.teacher_note ?? "") : "";
+  return {
+    id: String(r.id),
+    threadId: String(r.thread_id),
+    parentReplyId: r.parent_reply_id ? String(r.parent_reply_id) : null,
+    content: String(r.content),
+    imageUrls: Array.isArray(r.image_urls) ? (r.image_urls as string[]) : [],
+    isAccepted: Boolean(r.is_accepted),
+    upvotesCount: Number(r.upvotes_count ?? 0),
+    viewerHasUpvoted: Boolean(r.viewer_has_upvoted),
+    approachLabel: collaborativeEnabled ? String(r.approach_label ?? "") : "",
+    isBestExplanation: collaborativeEnabled
+      ? Boolean(r.is_best_explanation)
+      : false,
+    explanationVotesCount: collaborativeEnabled
+      ? Number(r.explanation_votes_count ?? 0)
+      : 0,
+    viewerVotedBestExplanation: collaborativeEnabled
+      ? Boolean(r.viewer_voted_best_explanation)
+      : false,
+    teacherNote,
+    teacherNoteByName:
+      collaborativeEnabled && teacherNote && r.teacher_note_by_name
+        ? String(r.teacher_note_by_name)
+        : null,
+    teacherNoteAt:
+      collaborativeEnabled && teacherNote && r.teacher_note_at
+        ? new Date(String(r.teacher_note_at)).toISOString()
+        : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
+    updatedAt: r.updated_at
+      ? new Date(String(r.updated_at)).toISOString()
+      : undefined,
+    author: {
+      id: String(r.author_id),
+      displayName: String(r.author_name),
+      nickname: String(r.author_nickname ?? ""),
+      avatarUrl: r.author_avatar ? String(r.author_avatar) : null,
+      gradeLevel: String(r.author_grade ?? "THPT"),
+      role: r.author_role === "admin" ? "admin" : "student",
+      solvedCount: Number(r.author_solved_count ?? 0),
+    },
+  };
+}
+
+const MAX_THREAD_REPLIES_LIMIT = 200;
+
+async function queryThreadRepliesFromDb(
+  sql: ReturnType<typeof getSql>,
+  threadId: string,
+  viewerId: string | null,
+  blockFilterViewerId: string | null,
+  collaborativeEnabled: boolean
+) {
+  if (collaborativeEnabled) {
+    return sql`
+      SELECT
+        r.id,
+        r.thread_id,
+        r.author_id,
+        r.parent_reply_id,
+        r.content,
+        r.image_urls,
+        r.is_accepted,
+        r.upvotes_count,
+        r.approach_label,
+        r.is_best_explanation,
+        r.explanation_votes_count,
+        r.teacher_note,
+        r.teacher_note_at,
+        r.created_at,
+        r.updated_at,
+        p.display_name AS author_name,
+        p.nickname AS author_nickname,
+        p.avatar_url AS author_avatar,
+        p.grade_level AS author_grade,
+        p.role AS author_role,
+        p.solved_count AS author_solved_count,
+        tnp.display_name AS teacher_note_by_name,
+        (u.reply_id IS NOT NULL) AS viewer_has_upvoted,
+        (ev.reply_id IS NOT NULL) AS viewer_voted_best_explanation,
+        (ub.blocked_id IS NOT NULL) AS is_blocked_by_viewer
+      FROM public.replies r
+      JOIN public.profiles p ON p.id = r.author_id
+      LEFT JOIN public.profiles tnp ON tnp.id = r.teacher_note_by
+      LEFT JOIN public.reply_upvotes u
+        ON u.reply_id = r.id
+       AND u.user_id = ${viewerId}::uuid
+      LEFT JOIN public.reply_explanation_votes ev
+        ON ev.reply_id = r.id
+       AND ev.user_id = ${viewerId}::uuid
+      LEFT JOIN public.user_blocks ub
+        ON ub.blocker_id = ${blockFilterViewerId}::uuid
+       AND ub.blocked_id = r.author_id
+      WHERE r.thread_id = ${threadId}
+      ORDER BY r.is_accepted DESC, r.created_at ASC
+      LIMIT ${MAX_THREAD_REPLIES_LIMIT}
+    `;
+  }
+
+  return sql`
+    SELECT
+      r.id,
+      r.thread_id,
+      r.author_id,
+      r.parent_reply_id,
+      r.content,
+      r.image_urls,
+      r.is_accepted,
+      r.upvotes_count,
+      r.created_at,
+      r.updated_at,
+      p.display_name AS author_name,
+      p.nickname AS author_nickname,
+      p.avatar_url AS author_avatar,
+      p.grade_level AS author_grade,
+      p.role AS author_role,
+      p.solved_count AS author_solved_count,
+      (u.reply_id IS NOT NULL) AS viewer_has_upvoted,
+      (ub.blocked_id IS NOT NULL) AS is_blocked_by_viewer
+    FROM public.replies r
+    JOIN public.profiles p ON p.id = r.author_id
+    LEFT JOIN public.reply_upvotes u
+      ON u.reply_id = r.id
+     AND u.user_id = ${viewerId}::uuid
+    LEFT JOIN public.user_blocks ub
+      ON ub.blocker_id = ${blockFilterViewerId}::uuid
+     AND ub.blocked_id = r.author_id
+    WHERE r.thread_id = ${threadId}
+    ORDER BY r.is_accepted DESC, r.created_at ASC
+    LIMIT ${MAX_THREAD_REPLIES_LIMIT}
+  `;
+}
+
 async function queryThreadDetailFromDb(
   threadId: string,
   viewerId: string | null
 ): Promise<ThreadDetail | null> {
   const sql = getSql();
+  const collaborativeEnabled = isFeatureEnabled("collaborativeSolving");
   const blockFilterViewerId =
     viewerId && isFeatureEnabled("communitySafety") ? viewerId : null;
   const [threadRows, replyRows, collectionRows] = await Promise.all([
@@ -875,28 +1014,13 @@ async function queryThreadDetailFromDb(
       WHERE t.id = ${threadId}
       LIMIT 1
     `,
-    sql`
-      SELECT
-        r.*,
-        p.display_name AS author_name,
-        p.nickname AS author_nickname,
-        p.avatar_url AS author_avatar,
-        p.grade_level AS author_grade,
-        p.role AS author_role,
-        p.solved_count AS author_solved_count,
-        (u.reply_id IS NOT NULL) AS viewer_has_upvoted,
-        (ub.blocked_id IS NOT NULL) AS is_blocked_by_viewer
-      FROM public.replies r
-      JOIN public.profiles p ON p.id = r.author_id
-      LEFT JOIN public.reply_upvotes u
-        ON u.reply_id = r.id
-       AND u.user_id = ${viewerId}::uuid
-      LEFT JOIN public.user_blocks ub
-        ON ub.blocker_id = ${blockFilterViewerId}::uuid
-       AND ub.blocked_id = r.author_id
-      WHERE r.thread_id = ${threadId}
-      ORDER BY r.is_accepted DESC, r.created_at ASC
-    `,
+    queryThreadRepliesFromDb(
+      sql,
+      threadId,
+      viewerId,
+      blockFilterViewerId,
+      collaborativeEnabled
+    ),
     sql`
       SELECT col.id, col.slug, col.title
       FROM public.collection_threads ct
@@ -931,31 +1055,7 @@ async function queryThreadDetailFromDb(
     if (Boolean(r.is_blocked_by_viewer)) {
       blockedReplyIds.add(replyId);
     }
-    return {
-      id: replyId,
-      threadId: String(r.thread_id),
-      parentReplyId: r.parent_reply_id ? String(r.parent_reply_id) : null,
-      content: String(r.content),
-      imageUrls: Array.isArray(r.image_urls)
-        ? (r.image_urls as string[])
-        : [],
-      isAccepted: Boolean(r.is_accepted),
-      upvotesCount: Number(r.upvotes_count ?? 0),
-      viewerHasUpvoted: Boolean(r.viewer_has_upvoted),
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: r.updated_at
-        ? new Date(String(r.updated_at)).toISOString()
-        : undefined,
-      author: {
-        id: String(r.author_id),
-        displayName: String(r.author_name),
-        nickname: String(r.author_nickname ?? ""),
-        avatarUrl: r.author_avatar ? String(r.author_avatar) : null,
-        gradeLevel: String(r.author_grade ?? "THPT"),
-        role: r.author_role === "admin" ? "admin" : "student",
-        solvedCount: Number(r.author_solved_count ?? 0),
-      },
-    };
+    return mapReplyRow(r, collaborativeEnabled);
   });
 
   const threadAuthorId = String(t.author_id_ref);
@@ -1033,7 +1133,10 @@ const getCachedPublicThreadDetail = unstable_cache(
   async (threadId: string): Promise<ThreadDetail | null> =>
     queryThreadDetailFromDb(threadId, null),
   ["forum-public-thread-detail"],
-  { revalidate: 20, tags: [CACHE_TAGS.threads, CACHE_TAGS.studyGroups] }
+  {
+    revalidate: 20,
+    tags: [CACHE_TAGS.threads, CACHE_TAGS.studyGroups, CACHE_TAGS.threadDetail],
+  }
 );
 
 export async function getThreadDetail(
@@ -1066,6 +1169,7 @@ export async function getThreadDiscussionSnapshot(
   }
 
   const sql = getSql();
+  const collaborativeEnabled = isFeatureEnabled("collaborativeSolving");
   const blockFilterViewerId =
     viewerId && isFeatureEnabled("communitySafety") ? viewerId : null;
   const [threadRows, replyRows] = await Promise.all([
@@ -1087,28 +1191,13 @@ export async function getThreadDiscussionSnapshot(
       WHERE t.id = ${threadId}
       LIMIT 1
     `,
-    sql`
-      SELECT
-        r.*,
-        p.display_name AS author_name,
-        p.nickname AS author_nickname,
-        p.avatar_url AS author_avatar,
-        p.grade_level AS author_grade,
-        p.role AS author_role,
-        p.solved_count AS author_solved_count,
-        (u.reply_id IS NOT NULL) AS viewer_has_upvoted,
-        (ub.blocked_id IS NOT NULL) AS is_blocked_by_viewer
-      FROM public.replies r
-      JOIN public.profiles p ON p.id = r.author_id
-      LEFT JOIN public.reply_upvotes u
-        ON u.reply_id = r.id
-       AND u.user_id = ${viewerId ?? null}::uuid
-      LEFT JOIN public.user_blocks ub
-        ON ub.blocker_id = ${blockFilterViewerId}::uuid
-       AND ub.blocked_id = r.author_id
-      WHERE r.thread_id = ${threadId}
-      ORDER BY r.is_accepted DESC, r.created_at ASC
-    `,
+    queryThreadRepliesFromDb(
+      sql,
+      threadId,
+      viewerId ?? null,
+      blockFilterViewerId,
+      collaborativeEnabled
+    ),
   ]);
 
   if (threadRows.length === 0) return null;
@@ -1136,29 +1225,7 @@ export async function getThreadDiscussionSnapshot(
     if (Boolean(r.is_blocked_by_viewer)) {
       blockedReplyIds.add(replyId);
     }
-    return {
-      id: replyId,
-      threadId: String(r.thread_id),
-      parentReplyId: r.parent_reply_id ? String(r.parent_reply_id) : null,
-      content: String(r.content),
-      imageUrls: Array.isArray(r.image_urls) ? (r.image_urls as string[]) : [],
-      isAccepted: Boolean(r.is_accepted),
-      upvotesCount: Number(r.upvotes_count ?? 0),
-      viewerHasUpvoted: Boolean(r.viewer_has_upvoted),
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: r.updated_at
-        ? new Date(String(r.updated_at)).toISOString()
-        : undefined,
-      author: {
-        id: String(r.author_id),
-        displayName: String(r.author_name),
-        nickname: String(r.author_nickname ?? ""),
-        avatarUrl: r.author_avatar ? String(r.author_avatar) : null,
-        gradeLevel: String(r.author_grade ?? "THPT"),
-        role: r.author_role === "admin" ? "admin" : "student",
-        solvedCount: Number(r.author_solved_count ?? 0),
-      },
-    };
+    return mapReplyRow(r, collaborativeEnabled);
   });
 
   const threadAuthorId = String(t.author_id);

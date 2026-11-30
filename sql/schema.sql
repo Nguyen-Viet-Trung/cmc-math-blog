@@ -79,6 +79,12 @@ CREATE TABLE IF NOT EXISTS public.replies (
   image_urls TEXT[] NOT NULL DEFAULT '{}',
   is_accepted BOOLEAN NOT NULL DEFAULT FALSE,
   upvotes_count INTEGER NOT NULL DEFAULT 0,
+  approach_label TEXT NOT NULL DEFAULT '',
+  is_best_explanation BOOLEAN NOT NULL DEFAULT FALSE,
+  explanation_votes_count INTEGER NOT NULL DEFAULT 0 CHECK (explanation_votes_count >= 0),
+  teacher_note TEXT NOT NULL DEFAULT '',
+  teacher_note_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  teacher_note_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -329,6 +335,14 @@ CREATE TABLE IF NOT EXISTS public.study_group_members (
   PRIMARY KEY (group_id, user_id)
 );
 
+-- 26. Lượt bầu chọn "Lời giải dễ hiểu" (Collaborative Problem Solving - Sprint 2B)
+CREATE TABLE IF NOT EXISTS public.reply_explanation_votes (
+  reply_id UUID NOT NULL REFERENCES public.replies(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (reply_id, user_id)
+);
+
 -- Nâng cấp idempotent cho các DB đã khởi tạo trước đó
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS notification_prefs JSONB NOT NULL DEFAULT '{"replies":true,"mentions":true,"follows":true,"campaigns":true,"awards":true,"digest":true}'::jsonb,
@@ -341,6 +355,12 @@ ALTER TABLE public.threads DROP CONSTRAINT IF EXISTS threads_thread_type_check;
 ALTER TABLE public.threads ADD CONSTRAINT threads_thread_type_check CHECK (thread_type IN ('question', 'news', 'research', 'challenge'));
 
 ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS parent_reply_id UUID REFERENCES public.replies(id) ON DELETE CASCADE;
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS approach_label TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS is_best_explanation BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS explanation_votes_count INTEGER NOT NULL DEFAULT 0 CHECK (explanation_votes_count >= 0);
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS teacher_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS teacher_note_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
+ALTER TABLE public.replies ADD COLUMN IF NOT EXISTS teacher_note_at TIMESTAMPTZ;
 
 ALTER TABLE public.point_transactions DROP CONSTRAINT IF EXISTS point_transactions_type_check;
 ALTER TABLE public.point_transactions ADD CONSTRAINT point_transactions_type_check CHECK (type IN ('accepted_answer', 'admin_grant', 'admin_deduct', 'reward_redeem', 'reward_refund', 'challenge_reward', 'campaign_award'));
@@ -418,6 +438,9 @@ CREATE INDEX IF NOT EXISTS idx_study_groups_created_by ON public.study_groups(cr
 CREATE INDEX IF NOT EXISTS idx_study_group_members_user ON public.study_group_members(user_id, joined_at DESC);
 CREATE INDEX IF NOT EXISTS idx_study_group_members_group_role_joined ON public.study_group_members(group_id, role, joined_at ASC);
 CREATE INDEX IF NOT EXISTS idx_threads_group_pinned_created ON public.threads(group_id, is_pinned DESC, created_at DESC) INCLUDE (status) WHERE group_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_replies_best_explanation ON public.replies(thread_id) WHERE is_best_explanation = TRUE;
+CREATE INDEX IF NOT EXISTS idx_replies_teacher_note_by ON public.replies(teacher_note_by) WHERE teacher_note_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_reply_exp_votes_user ON public.reply_explanation_votes(user_id, reply_id);
 
 -- Bật Row Level Security (RLS) trên toàn bộ bảng trong schema `public` (theo chuẩn bảo mật Supabase)
 -- Ngăn chặn tuyệt đối việc dùng Publishable Key trên trình duyệt gọi thẳng PostgREST sửa điểm/quyền Admin.
@@ -447,6 +470,7 @@ ALTER TABLE public.user_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.study_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.study_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reply_explanation_votes ENABLE ROW LEVEL SECURITY;
 
 -- Khởi tạo cấu hình mặc định
 INSERT INTO public.site_settings (id, site_name, default_solved_points)

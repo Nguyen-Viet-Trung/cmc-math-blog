@@ -16,7 +16,7 @@ import type { ReplyItem, ThreadStatus, UserProfile } from "@/lib/types";
 const MathEditor = dynamic(
   () => import("@/components/MathEditor").then((m) => m.MathEditor),
   {
-    loading: () => <Skeleton className="h-44 w-full rounded-xl" />,
+    loading: () => <Skeleton className="h-[460px] w-full rounded-xl" />,
   }
 );
 
@@ -201,7 +201,7 @@ export function ThreadReplyComposer({
                 imageUrls={imageUrls}
                 onChangeImages={setImageUrls}
                 onUploadingChange={setIsUploading}
-                rows={5}
+                rows={14}
                 placeholder={
                   isChallengeThread && isBlindChallenge
                     ? "Nhập lời giải Thử thách Tuần (hỗ trợ LaTeX, khối :::hint / :::solution, đồ thị SVG & dán ảnh Ctrl+V). Bài nộp sẽ được giữ kín tới khi hết giờ..."

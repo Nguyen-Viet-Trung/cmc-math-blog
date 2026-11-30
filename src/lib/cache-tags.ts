@@ -12,6 +12,8 @@ export const CACHE_TAGS = {
   userBlocks: "user-blocks",
   follows: "follows",
   activities: "activities",
+  studyGroups: "study-groups",
+  studyGroupsList: "study-groups-list",
 } as const;
 
 export function getUserBlocksCacheTag(userId: string): string {
@@ -20,4 +22,8 @@ export function getUserBlocksCacheTag(userId: string): string {
 
 export function getMemberFollowsCacheTag(memberId: string): string {
   return `member-follows:${memberId}`;
+}
+
+export function getStudyGroupCacheTag(slug: string): string {
+  return `study-group:${slug.trim().toLowerCase()}`;
 }

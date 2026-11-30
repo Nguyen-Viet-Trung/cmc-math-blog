@@ -36,6 +36,7 @@ export interface AdminDashboardCounts {
   openReportsCount: number;
   collectionsCount: number;
   campaignsCount: number;
+  groupsCount: number;
 }
 
 const getCachedAdminDashboardCounts = unstable_cache(
@@ -54,7 +55,8 @@ const getCachedAdminDashboardCounts = unstable_cache(
         rep_stats.reports_count,
         rep_stats.open_reports_count,
         (SELECT COUNT(*)::int FROM public.collections) AS collections_count,
-        (SELECT COUNT(*)::int FROM public.campaigns) AS campaigns_count
+        (SELECT COUNT(*)::int FROM public.campaigns) AS campaigns_count,
+        (SELECT COUNT(*)::int FROM public.study_groups) AS groups_count
       FROM (
         SELECT
           COUNT(*)::int AS redemptions_count,
@@ -88,6 +90,7 @@ const getCachedAdminDashboardCounts = unstable_cache(
       openReportsCount: Number(r.open_reports_count ?? 0),
       collectionsCount: Number(r.collections_count ?? 0),
       campaignsCount: Number(r.campaigns_count ?? 0),
+      groupsCount: Number(r.groups_count ?? 0),
     };
   },
   ["admin-dashboard-counts"],
@@ -100,6 +103,7 @@ const getCachedAdminDashboardCounts = unstable_cache(
       CACHE_TAGS.reports,
       CACHE_TAGS.collections,
       CACHE_TAGS.campaigns,
+      CACHE_TAGS.studyGroups,
       CACHE_TAGS.leaderboard,
     ],
   }
@@ -120,6 +124,7 @@ export async function getAdminDashboardCounts(): Promise<AdminDashboardCounts> {
       openReportsCount: 0,
       collectionsCount: 0,
       campaignsCount: 0,
+      groupsCount: 0,
     };
   }
   return getCachedAdminDashboardCounts();

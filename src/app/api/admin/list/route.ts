@@ -11,16 +11,24 @@ import { listCampaignsForAdmin } from "@/lib/campaign-service";
 import { listCollectionsForAdmin } from "@/lib/collection-service";
 import { getForumRules } from "@/lib/document-service";
 import {
+  getCategories,
   getCurrentUserProfile,
   listAllRepliesForAdmin,
 } from "@/lib/forum-service";
+import {
+  listAdminStudyGroupMembers,
+  listAdminStudyGroups,
+} from "@/lib/study-group-service";
 import type { ThreadType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(request: Request) {
   const user = await getCurrentUserProfile();
-  if (!user || user.role !== "admin") {
+  if (!user || user.role !== "admin" || user.isBanned) {
     return NextResponse.json(
       { error: "Chỉ Quản trị viên mới có quyền truy cập." },
       { status: 403 }
@@ -87,6 +95,24 @@ export async function GET(request: Request) {
       );
     case "campaigns":
       return NextResponse.json(await listCampaignsForAdmin(), { headers });
+    case "groups": {
+      const [groups, categories] = await Promise.all([
+        listAdminStudyGroups(),
+        getCategories(),
+      ]);
+      return NextResponse.json({ groups, categories }, { headers });
+    }
+    case "group_members": {
+      const groupId = searchParams.get("groupId") || "";
+      if (!UUID_REGEX.test(groupId)) {
+        return NextResponse.json(
+          { error: "Mã nhóm học tập không hợp lệ." },
+          { status: 400 }
+        );
+      }
+      const members = await listAdminStudyGroupMembers(groupId, 30);
+      return NextResponse.json({ members }, { headers });
+    }
     case "rules":
       return NextResponse.json(
         { rules: await getForumRules() },

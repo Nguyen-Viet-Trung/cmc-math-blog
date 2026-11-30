@@ -18,6 +18,7 @@ import {
   Pencil,
   Pin,
   Trash2,
+  Users,
   Zap,
 } from "lucide-react";
 import { toggleBookmarkAction } from "@/app/actions/collections";
@@ -382,6 +383,16 @@ export function ThreadInteractive({
               )}
               <Badge variant="subtle">{thread.category.name}</Badge>
               <Badge variant="outline">{thread.gradeTag}</Badge>
+              {FEATURE_FLAGS.studyGroups && thread.group && (
+                <Link
+                  href={`/groups/${thread.group.slug}`}
+                  prefetch={false}
+                  className="inline-flex items-center gap-1 rounded border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/15"
+                >
+                  <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  {thread.group.name}
+                </Link>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

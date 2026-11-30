@@ -305,6 +305,30 @@ CREATE TABLE IF NOT EXISTS public.activities (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 24. Nhóm học tập có cấu trúc (Study Groups - Sprint 2A)
+CREATE TABLE IF NOT EXISTS public.study_groups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category_id INTEGER REFERENCES public.categories(id) ON DELETE SET NULL,
+  cover_color TEXT NOT NULL DEFAULT 'blue',
+  is_public BOOLEAN NOT NULL DEFAULT TRUE,
+  is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 25. Thành viên Nhóm học tập (Sprint 2A)
+CREATE TABLE IF NOT EXISTS public.study_group_members (
+  group_id UUID NOT NULL REFERENCES public.study_groups(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'leader')),
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (group_id, user_id)
+);
+
 -- Nâng cấp idempotent cho các DB đã khởi tạo trước đó
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS notification_prefs JSONB NOT NULL DEFAULT '{"replies":true,"mentions":true,"follows":true,"campaigns":true,"awards":true,"digest":true}'::jsonb,
@@ -312,6 +336,7 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ;
 
 ALTER TABLE public.threads ADD COLUMN IF NOT EXISTS challenge_ends_at TIMESTAMPTZ;
+ALTER TABLE public.threads ADD COLUMN IF NOT EXISTS group_id UUID REFERENCES public.study_groups(id) ON DELETE SET NULL;
 ALTER TABLE public.threads DROP CONSTRAINT IF EXISTS threads_thread_type_check;
 ALTER TABLE public.threads ADD CONSTRAINT threads_thread_type_check CHECK (thread_type IN ('question', 'news', 'research', 'challenge'));
 
@@ -387,6 +412,12 @@ CREATE INDEX IF NOT EXISTS idx_replies_author_created ON public.replies(author_i
 CREATE INDEX IF NOT EXISTS idx_activities_created_id ON public.activities(created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_activities_actor_created ON public.activities(actor_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_activities_target ON public.activities(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_study_groups_active ON public.study_groups(is_archived, is_public, updated_at DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_groups_category ON public.study_groups(category_id) WHERE category_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_study_groups_created_by ON public.study_groups(created_by) WHERE created_by IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_study_group_members_user ON public.study_group_members(user_id, joined_at DESC);
+CREATE INDEX IF NOT EXISTS idx_study_group_members_group_role_joined ON public.study_group_members(group_id, role, joined_at ASC);
+CREATE INDEX IF NOT EXISTS idx_threads_group_pinned_created ON public.threads(group_id, is_pinned DESC, created_at DESC) INCLUDE (status) WHERE group_id IS NOT NULL;
 
 -- Bật Row Level Security (RLS) trên toàn bộ bảng trong schema `public` (theo chuẩn bảo mật Supabase)
 -- Ngăn chặn tuyệt đối việc dùng Publishable Key trên trình duyệt gọi thẳng PostgREST sửa điểm/quyền Admin.
@@ -414,6 +445,8 @@ ALTER TABLE public.user_follows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.content_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.study_group_members ENABLE ROW LEVEL SECURITY;
 
 -- Khởi tạo cấu hình mặc định
 INSERT INTO public.site_settings (id, site_name, default_solved_points)

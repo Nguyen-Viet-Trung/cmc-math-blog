@@ -5,7 +5,10 @@ export type FeatureFlagKey =
   | "followSystem"
   | "communitySafety"
   | "activityFeed"
-  | "onboarding";
+  | "onboarding"
+  | "studyGroups"
+  | "collaborativeSolving"
+  | "learningDashboard";
 
 export type FeatureFlagEnvKey =
   | "NEXT_PUBLIC_FF_DRAFT_AUTO_SAVE"
@@ -14,7 +17,10 @@ export type FeatureFlagEnvKey =
   | "NEXT_PUBLIC_FF_FOLLOW_SYSTEM"
   | "NEXT_PUBLIC_FF_COMMUNITY_SAFETY"
   | "NEXT_PUBLIC_FF_ACTIVITY_FEED"
-  | "NEXT_PUBLIC_FF_ONBOARDING";
+  | "NEXT_PUBLIC_FF_ONBOARDING"
+  | "NEXT_PUBLIC_FF_STUDY_GROUPS"
+  | "NEXT_PUBLIC_FF_COLLABORATIVE_SOLVING"
+  | "NEXT_PUBLIC_FF_LEARNING_DASHBOARD";
 
 export type FeatureFlags = Record<FeatureFlagKey, boolean>;
 
@@ -26,6 +32,9 @@ export const FEATURE_FLAG_ENV_MAP: Record<FeatureFlagKey, FeatureFlagEnvKey> = {
   communitySafety: "NEXT_PUBLIC_FF_COMMUNITY_SAFETY",
   activityFeed: "NEXT_PUBLIC_FF_ACTIVITY_FEED",
   onboarding: "NEXT_PUBLIC_FF_ONBOARDING",
+  studyGroups: "NEXT_PUBLIC_FF_STUDY_GROUPS",
+  collaborativeSolving: "NEXT_PUBLIC_FF_COLLABORATIVE_SOLVING",
+  learningDashboard: "NEXT_PUBLIC_FF_LEARNING_DASHBOARD",
 };
 
 export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = {
@@ -36,6 +45,9 @@ export const DEFAULT_FEATURE_FLAGS: Readonly<FeatureFlags> = {
   communitySafety: true,
   activityFeed: true,
   onboarding: true,
+  studyGroups: true,
+  collaborativeSolving: true,
+  learningDashboard: true,
 };
 
 const FALSY_VALUES = new Set(["0", "false", "off", "no", "disabled"]);
@@ -85,6 +97,18 @@ export function resolveFeatureFlags(
       env.NEXT_PUBLIC_FF_ONBOARDING,
       DEFAULT_FEATURE_FLAGS.onboarding
     ),
+    studyGroups: parseFeatureFlagEnv(
+      env.NEXT_PUBLIC_FF_STUDY_GROUPS,
+      DEFAULT_FEATURE_FLAGS.studyGroups
+    ),
+    collaborativeSolving: parseFeatureFlagEnv(
+      env.NEXT_PUBLIC_FF_COLLABORATIVE_SOLVING,
+      DEFAULT_FEATURE_FLAGS.collaborativeSolving
+    ),
+    learningDashboard: parseFeatureFlagEnv(
+      env.NEXT_PUBLIC_FF_LEARNING_DASHBOARD,
+      DEFAULT_FEATURE_FLAGS.learningDashboard
+    ),
   };
 }
 
@@ -103,6 +127,11 @@ export function getFeatureFlags(): FeatureFlags {
       process.env.NEXT_PUBLIC_FF_COMMUNITY_SAFETY,
     NEXT_PUBLIC_FF_ACTIVITY_FEED: process.env.NEXT_PUBLIC_FF_ACTIVITY_FEED,
     NEXT_PUBLIC_FF_ONBOARDING: process.env.NEXT_PUBLIC_FF_ONBOARDING,
+    NEXT_PUBLIC_FF_STUDY_GROUPS: process.env.NEXT_PUBLIC_FF_STUDY_GROUPS,
+    NEXT_PUBLIC_FF_COLLABORATIVE_SOLVING:
+      process.env.NEXT_PUBLIC_FF_COLLABORATIVE_SOLVING,
+    NEXT_PUBLIC_FF_LEARNING_DASHBOARD:
+      process.env.NEXT_PUBLIC_FF_LEARNING_DASHBOARD,
   });
 }
 

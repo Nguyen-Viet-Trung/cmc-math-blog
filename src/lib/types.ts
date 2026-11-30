@@ -121,6 +121,13 @@ export interface ThreadCollectionRef {
   title: string;
 }
 
+export interface StudyGroupRef {
+  id: string;
+  slug: string;
+  name: string;
+  coverColor: string;
+}
+
 export interface ThreadDetail {
   id: string;
   title: string;
@@ -139,6 +146,8 @@ export interface ThreadDetail {
   hiddenRepliesCount: number;
   viewerBookmarked: boolean;
   collections: ThreadCollectionRef[];
+  groupId?: string | null;
+  group?: StudyGroupRef | null;
   createdAt: string;
   updatedAt?: string;
   author: {
@@ -634,3 +643,63 @@ export interface ActivityFeedPage {
   nextCursor: string | null;
   hasMore: boolean;
 }
+
+export type StudyGroupMemberRole = "member" | "leader";
+
+export interface StudyGroupSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  categoryId: number | null;
+  categoryName: string | null;
+  categorySlug: string | null;
+  coverColor: string;
+  isPublic: boolean;
+  isArchived: boolean;
+  memberCount: number;
+  threadCount: number;
+  solvedThreadCount: number;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudyGroupMemberItem {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  gradeLevel: string;
+  role: StudyGroupMemberRole;
+  joinedAt: string;
+}
+
+export interface StudyGroupContributorItem {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  gradeLevel: string;
+  role: StudyGroupMemberRole;
+  groupThreadsCount: number;
+  groupRepliesCount: number;
+  groupAcceptedCount: number;
+  contributionScore: number;
+}
+
+export interface StudyGroupDetail {
+  group: StudyGroupSummary;
+  threads: PaginatedThreadsResult;
+  members: StudyGroupMemberItem[];
+  topContributors: StudyGroupContributorItem[];
+}
+
+export interface AdminStudyGroupMemberPreview {
+  userId: string;
+  displayName: string;
+  email: string;
+  gradeLevel: string;
+  role: StudyGroupMemberRole;
+  joinedAt: string;
+}
+
+export type AdminStudyGroupItem = StudyGroupSummary;

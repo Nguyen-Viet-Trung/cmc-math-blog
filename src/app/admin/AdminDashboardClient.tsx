@@ -91,6 +91,12 @@ const AdminCampaignsTab = dynamic(
   { loading: () => <AdminTabSkeleton /> }
 );
 
+const AdminGroupsTab = dynamic(
+  () =>
+    import("./_components/AdminGroupsTab").then((m) => m.AdminGroupsTab),
+  { loading: () => <AdminTabSkeleton /> }
+);
+
 export function AdminDashboardClient({
   isDemo,
   settings,
@@ -149,19 +155,12 @@ export function AdminDashboardClient({
     }
   }
 
-  const handleConsumedCollectionsCreate = useCallback(() => {
+  const handleConsumedCreate = useCallback(() => {
     setPendingCreate(false);
     if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", "/admin?tab=collections");
+      window.history.replaceState(null, "", `/admin?tab=${tab}`);
     }
-  }, []);
-
-  const handleConsumedCampaignsCreate = useCallback(() => {
-    setPendingCreate(false);
-    if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", "/admin?tab=campaigns");
-    }
-  }, []);
+  }, [tab]);
 
   return (
     <div className="space-y-6">
@@ -289,14 +288,21 @@ export function AdminDashboardClient({
             <AdminCollectionsTab
               onNotice={setNotice}
               autoOpenCreate={pendingCreate}
-              onConsumedAutoOpen={handleConsumedCollectionsCreate}
+              onConsumedAutoOpen={handleConsumedCreate}
             />
           )}
           {tab === "campaigns" && (
             <AdminCampaignsTab
               onNotice={setNotice}
               autoOpenCreate={pendingCreate}
-              onConsumedAutoOpen={handleConsumedCampaignsCreate}
+              onConsumedAutoOpen={handleConsumedCreate}
+            />
+          )}
+          {tab === "groups" && (
+            <AdminGroupsTab
+              onNotice={setNotice}
+              autoOpenCreate={pendingCreate}
+              onConsumedAutoOpen={handleConsumedCreate}
             />
           )}
           {tab === "replies" && (

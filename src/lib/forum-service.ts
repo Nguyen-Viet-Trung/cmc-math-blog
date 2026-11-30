@@ -845,16 +845,33 @@ async function queryThreadDetailFromDb(
         c.slug AS cat_slug,
         c.name AS cat_name,
         c.color AS cat_color,
+        sg.id AS group_id_ref,
+        sg.slug AS group_slug,
+        sg.name AS group_name,
+        sg.cover_color AS group_cover_color,
         (tb.thread_id IS NOT NULL) AS viewer_bookmarked,
         vp.role AS viewer_role
       FROM public.threads t
       JOIN public.profiles p ON p.id = t.author_id
       JOIN public.categories c ON c.id = t.category_id
+      LEFT JOIN public.profiles vp
+        ON vp.id = ${viewerId}::uuid
+      LEFT JOIN public.study_groups sg
+        ON sg.id = t.group_id
+       AND sg.is_archived = FALSE
+       AND (
+         sg.is_public = TRUE
+         OR vp.role = 'admin'
+         OR EXISTS (
+           SELECT 1
+           FROM public.study_group_members sgm
+           WHERE sgm.group_id = sg.id
+             AND sgm.user_id = ${viewerId}::uuid
+         )
+       )
       LEFT JOIN public.thread_bookmarks tb
         ON tb.thread_id = t.id
        AND tb.user_id = ${viewerId}::uuid
-      LEFT JOIN public.profiles vp
-        ON vp.id = ${viewerId}::uuid
       WHERE t.id = ${threadId}
       LIMIT 1
     `,
@@ -981,6 +998,15 @@ async function queryThreadDetailFromDb(
       slug: String(c.slug),
       title: String(c.title),
     })),
+    groupId: t.group_id_ref ? String(t.group_id_ref) : null,
+    group: t.group_id_ref
+      ? {
+          id: String(t.group_id_ref),
+          slug: String(t.group_slug),
+          name: String(t.group_name),
+          coverColor: String(t.group_cover_color ?? "blue"),
+        }
+      : null,
     createdAt: new Date(String(t.created_at)).toISOString(),
     updatedAt: t.updated_at
       ? new Date(String(t.updated_at)).toISOString()
@@ -1007,7 +1033,7 @@ const getCachedPublicThreadDetail = unstable_cache(
   async (threadId: string): Promise<ThreadDetail | null> =>
     queryThreadDetailFromDb(threadId, null),
   ["forum-public-thread-detail"],
-  { revalidate: 20, tags: [CACHE_TAGS.threads] }
+  { revalidate: 20, tags: [CACHE_TAGS.threads, CACHE_TAGS.studyGroups] }
 );
 
 export async function getThreadDetail(
@@ -1555,15 +1581,17 @@ export async function acceptReplyTransaction(params: {
   solverName: string;
   threadTitle: string;
   categorySlug: string | null;
+  groupSlug: string | null;
   unlockedAwards: UnlockedCampaignAwardSummary[];
 }> {
   const sql = getSql();
 
   return await sql.begin(async (tx) => {
     const threadRows = await tx`
-      SELECT t.*, c.slug AS category_slug
+      SELECT t.*, c.slug AS category_slug, sg.slug AS group_slug
       FROM public.threads t
       LEFT JOIN public.categories c ON c.id = t.category_id
+      LEFT JOIN public.study_groups sg ON sg.id = t.group_id
       WHERE t.id = ${params.threadId}
       FOR UPDATE OF t
     `;
@@ -1647,6 +1675,7 @@ export async function acceptReplyTransaction(params: {
       solverName: String(reply.solver_name),
       threadTitle: String(thread.title),
       categorySlug: thread.category_slug ? String(thread.category_slug) : null,
+      groupSlug: thread.group_slug ? String(thread.group_slug) : null,
       unlockedAwards,
     };
   });
@@ -1666,15 +1695,17 @@ export async function awardChallengeReplyTransaction(params: {
   solverName: string;
   threadTitle: string;
   categorySlug: string | null;
+  groupSlug: string | null;
   unlockedAwards: UnlockedCampaignAwardSummary[];
 }> {
   const sql = getSql();
 
   return await sql.begin(async (tx) => {
     const threadRows = await tx`
-      SELECT t.*, c.slug AS category_slug
+      SELECT t.*, c.slug AS category_slug, sg.slug AS group_slug
       FROM public.threads t
       LEFT JOIN public.categories c ON c.id = t.category_id
+      LEFT JOIN public.study_groups sg ON sg.id = t.group_id
       WHERE t.id = ${params.threadId}
       FOR UPDATE OF t
     `;
@@ -1752,6 +1783,7 @@ export async function awardChallengeReplyTransaction(params: {
       solverName: String(reply.solver_name),
       threadTitle: String(thread.title),
       categorySlug: thread.category_slug ? String(thread.category_slug) : null,
+      groupSlug: thread.group_slug ? String(thread.group_slug) : null,
       unlockedAwards,
     };
   });

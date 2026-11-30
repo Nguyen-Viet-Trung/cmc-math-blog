@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { buildNewThreadDraftKey, useMathDraft } from "@/hooks/useMathDraft";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import type { SelectableStudyGroupOption } from "@/lib/study-group-service";
 import type { Category, ThreadType } from "@/lib/types";
 import { ChallengeFieldsPanel } from "./_components/ChallengeFieldsPanel";
 import {
@@ -32,17 +33,29 @@ export function NewThreadForm({
   defaultPoints,
   isAdmin = false,
   userId = null,
+  studyGroups = [],
+  initialGroupId = "",
 }: {
   categories: Category[];
   defaultPoints: number;
   isAdmin?: boolean;
   userId?: string | null;
+  studyGroups?: SelectableStudyGroupOption[];
+  initialGroupId?: string;
 }) {
   const router = useRouter();
+  const initialGroup = studyGroups.find((g) => g.id === initialGroupId) ?? null;
+  const initialCategoryId =
+    initialGroup?.categoryId &&
+    categories.some((c) => c.id === initialGroup.categoryId)
+      ? initialGroup.categoryId
+      : (categories[0]?.id ?? 1);
+
   const [threadType, setThreadType] = useState<ThreadType>("question");
   const [title, setTitle] = useState("");
-  const [categoryId, setCategoryId] = useState<number>(categories[0]?.id ?? 1);
+  const [categoryId, setCategoryId] = useState<number>(initialCategoryId);
   const [gradeTag, setGradeTag] = useState("Lớp 10");
+  const [groupId, setGroupId] = useState<string>(initialGroup?.id ?? "");
   const [challengeDeadline, setChallengeDeadline] = useState(() =>
     getDefaultChallengeDeadlineInput()
   );
@@ -143,6 +156,7 @@ export function NewThreadForm({
         challengeEndsAt: challengeEndsAtIso,
         bountyPoints:
           threadType === "challenge" ? Number(challengeBounty) : undefined,
+        groupId: groupId || null,
         content,
         imageUrls,
       });
@@ -274,6 +288,37 @@ export function NewThreadForm({
               </NativeSelect>
             </Field>
           </div>
+
+          {isFeatureEnabled("studyGroups") && studyGroups.length > 0 && (
+            <Field>
+              <FieldLabel htmlFor="thread-group">
+                Nhóm học tập (tùy chọn)
+              </FieldLabel>
+              <NativeSelect
+                id="thread-group"
+                value={groupId}
+                onChange={(e) => {
+                  const nextGroupId = e.target.value;
+                  setGroupId(nextGroupId);
+                  const matched = studyGroups.find((g) => g.id === nextGroupId);
+                  if (
+                    matched?.categoryId &&
+                    categories.some((c) => c.id === matched.categoryId)
+                  ) {
+                    setCategoryId(matched.categoryId);
+                  }
+                }}
+                className="h-10"
+              >
+                <option value="">Diễn đàn chung (không gắn nhóm)</option>
+                {studyGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    Nhóm: {g.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
 
           {threadType === "challenge" && (
             <ChallengeFieldsPanel

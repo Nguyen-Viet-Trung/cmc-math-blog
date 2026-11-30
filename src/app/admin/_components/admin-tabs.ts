@@ -5,6 +5,7 @@ export type AdminTabId =
   | "threads"
   | "collections"
   | "campaigns"
+  | "groups"
   | "replies"
   | "reports"
   | "feedbacks"
@@ -18,6 +19,7 @@ const VALID_ADMIN_TABS = new Set<AdminTabId>([
   "threads",
   "collections",
   "campaigns",
+  "groups",
   "replies",
   "reports",
   "feedbacks",

@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { after } from "next/server";
-import { CACHE_TAGS } from "@/lib/cache-tags";
+import { CACHE_TAGS, getStudyGroupCacheTag } from "@/lib/cache-tags";
 import {
   deleteActivitiesForReplies,
   deleteActivitiesForThread,
@@ -31,6 +31,14 @@ import {
   type RedemptionStatus,
 } from "@/lib/rules";
 import type { ThreadType } from "@/lib/types";
+
+function revalidateStudyGroupForThread(groupSlug: string | null | undefined) {
+  if (!groupSlug) return;
+  revalidateTag(CACHE_TAGS.studyGroupsList);
+  revalidateTag(getStudyGroupCacheTag(groupSlug));
+  revalidatePath("/groups");
+  revalidatePath(`/groups/${groupSlug}`);
+}
 
 async function requireAdmin() {
   if (!isDatabaseConfigured()) {
@@ -409,9 +417,12 @@ export async function toggleStudentBanAction(input: {
 
     revalidateTag(CACHE_TAGS.leaderboard);
     revalidateTag(CACHE_TAGS.activities);
+    revalidateTag(CACHE_TAGS.studyGroups);
+    revalidateTag(CACHE_TAGS.studyGroupsList);
     revalidatePath("/admin");
     revalidatePath("/leaderboard");
     revalidatePath("/activity");
+    revalidatePath("/groups");
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Lỗi cập nhật trạng thái học sinh." };
@@ -535,6 +546,16 @@ export async function moderateThreadAction(input: {
   try {
     await requireAdmin();
     const sql = getSql();
+    const groupMetaRows = await sql`
+      SELECT sg.slug AS group_slug
+      FROM public.threads t
+      LEFT JOIN public.study_groups sg ON sg.id = t.group_id
+      WHERE t.id = ${input.threadId}
+      LIMIT 1
+    `;
+    const groupSlug = groupMetaRows[0]?.group_slug
+      ? String(groupMetaRows[0].group_slug)
+      : null;
 
     if (input.action === "delete") {
       const [tRows, rRows] = await Promise.all([
@@ -619,6 +640,7 @@ export async function moderateThreadAction(input: {
     }
 
     revalidateTag(CACHE_TAGS.threads);
+    revalidateStudyGroupForThread(groupSlug);
     revalidatePath(`/threads/${input.threadId}`);
     revalidatePath("/admin");
     revalidatePath("/");
@@ -716,6 +738,7 @@ export async function awardChallengeReplyAction(
     revalidateTag(CACHE_TAGS.threads);
     revalidateTag(CACHE_TAGS.leaderboard);
     revalidateTag(CACHE_TAGS.activities);
+    revalidateStudyGroupForThread(res.groupSlug);
     if (res.unlockedAwards.length > 0) {
       revalidateTag(CACHE_TAGS.campaigns);
       revalidatePath("/campaigns");
@@ -888,9 +911,10 @@ export async function revokeAcceptedReplyAction(input: {
     const result = await sql.begin(async (tx) => {
 
       const replyRows = await tx`
-        SELECT r.id, r.thread_id, r.author_id, r.is_accepted, t.title, t.bounty_points, t.status
+        SELECT r.id, r.thread_id, r.author_id, r.is_accepted, t.title, t.bounty_points, t.status, sg.slug AS group_slug
         FROM public.replies r
         JOIN public.threads t ON t.id = r.thread_id
+        LEFT JOIN public.study_groups sg ON sg.id = t.group_id
         WHERE r.id = ${input.replyId}
         FOR UPDATE OF r, t
       `;
@@ -973,6 +997,7 @@ export async function revokeAcceptedReplyAction(input: {
 
       return {
         threadId: String(row.thread_id),
+        groupSlug: row.group_slug ? String(row.group_slug) : null,
         solverName,
         pointsToRevoke,
       };
@@ -985,6 +1010,7 @@ export async function revokeAcceptedReplyAction(input: {
     revalidateTag(CACHE_TAGS.threads);
     revalidateTag(CACHE_TAGS.leaderboard);
     revalidateTag(CACHE_TAGS.activities);
+    revalidateStudyGroupForThread(result.groupSlug);
     revalidatePath(`/threads/${result.threadId}`);
     revalidatePath("/admin");
     revalidatePath("/leaderboard");
@@ -1022,9 +1048,10 @@ export async function deleteReplyByAdminAction(input: {
     const result = await sql.begin(async (tx) => {
 
       const replyRows = await tx`
-        SELECT r.id, r.thread_id, r.author_id, r.is_accepted, r.image_urls, t.title, t.bounty_points
+        SELECT r.id, r.thread_id, r.author_id, r.is_accepted, r.image_urls, t.title, t.bounty_points, sg.slug AS group_slug
         FROM public.replies r
         JOIN public.threads t ON t.id = r.thread_id
+        LEFT JOIN public.study_groups sg ON sg.id = t.group_id
         WHERE r.id = ${input.replyId}
         FOR UPDATE OF r, t
       `;
@@ -1130,6 +1157,7 @@ export async function deleteReplyByAdminAction(input: {
 
       return {
         threadId: String(row.thread_id),
+        groupSlug: row.group_slug ? String(row.group_slug) : null,
         deletedIds,
         revokedPoints,
         imageUrls: orphanUrls,
@@ -1145,6 +1173,7 @@ export async function deleteReplyByAdminAction(input: {
     revalidateTag(CACHE_TAGS.threads);
     revalidateTag(CACHE_TAGS.leaderboard);
     revalidateTag(CACHE_TAGS.activities);
+    revalidateStudyGroupForThread(result.groupSlug);
     revalidatePath(`/threads/${result.threadId}`);
     revalidatePath("/admin");
     revalidatePath("/leaderboard");

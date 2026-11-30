@@ -9,6 +9,7 @@ import {
   Medal,
   ScrollText,
   Trophy,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { FEATURE_FLAGS } from "./feature-flags";
@@ -48,6 +49,9 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     label: "Học tập & Giải đấu",
     description: "Chuyên đề, giải đấu, bảng xếp hạng và sổ tay cá nhân",
     items: [
+      ...(FEATURE_FLAGS.studyGroups
+        ? [{ href: "/groups", label: "Nhóm học tập", icon: Users }]
+        : []),
       { href: "/collections", label: "Chuyên đề", icon: Layers },
       { href: "/campaigns", label: "Giải đấu", icon: Medal },
       { href: "/leaderboard", label: "Bảng vàng", icon: Trophy },
@@ -79,6 +83,7 @@ export function getRoutePageTitle(pathname: string): string {
   if (pathname.startsWith("/activity")) return "Hoạt động cộng đồng";
   if (pathname === "/threads/new") return "Đăng bài viết mới";
   if (pathname.startsWith("/threads/")) return "Thảo luận bài toán";
+  if (pathname.startsWith("/groups")) return "Nhóm học tập";
   if (pathname.startsWith("/collections")) return "Bộ sưu tập Chuyên đề";
   if (pathname.startsWith("/campaigns")) return "Giải đấu & Huy hiệu";
   if (pathname.startsWith("/bookmarks")) return "Sổ tay bài toán";

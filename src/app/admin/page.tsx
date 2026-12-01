@@ -6,6 +6,7 @@ import {
   getAdminDashboardCounts,
   listAdminRewardsPaginated,
 } from "@/lib/admin-list-service";
+import { getAdminOverviewMetrics } from "@/lib/admin-metrics-service";
 import { getForumRules } from "@/lib/document-service";
 import { isDatabaseConfigured } from "@/lib/env";
 import {
@@ -26,7 +27,7 @@ export default async function AdminPortalPage({
     searchParams,
   ]);
 
-  if (dbReady && (!user || user.role !== "admin")) {
+  if (dbReady && (!user || user.role !== "admin" || user.isBanned)) {
     return (
       <Card className="mx-auto max-w-lg space-y-3 border-destructive/30 p-8 text-center">
         <ShieldAlert className="mx-auto h-10 w-10 text-destructive" />
@@ -52,20 +53,25 @@ export default async function AdminPortalPage({
 
   // Chỉ tải cấu hình, bộ đếm tổng quan và dữ liệu của đúng tab đang mở ở SSR;
   // các tab khác được code-split và lazy-fetch qua /api/admin/list khi Admin chuyển tab.
-  const [settings, counts, initialRewards, initialRules] = await Promise.all([
-    getSiteSettings(),
-    getAdminDashboardCounts(),
-    initialTab === "rewards"
-      ? listAdminRewardsPaginated({ page: 1, pageSize: 8 })
-      : Promise.resolve(undefined),
-    initialTab === "rules" ? getForumRules() : Promise.resolve(undefined),
-  ]);
+  const [settings, counts, initialMetrics, initialRewards, initialRules] =
+    await Promise.all([
+      getSiteSettings(),
+      getAdminDashboardCounts(),
+      initialTab === "overview"
+        ? getAdminOverviewMetrics(6)
+        : Promise.resolve(undefined),
+      initialTab === "rewards"
+        ? listAdminRewardsPaginated({ page: 1, pageSize: 8 })
+        : Promise.resolve(undefined),
+      initialTab === "rules" ? getForumRules() : Promise.resolve(undefined),
+    ]);
 
   return (
     <AdminDashboardClient
       isDemo={!dbReady}
       settings={settings}
       counts={counts}
+      initialMetrics={initialMetrics}
       initialRewards={initialRewards}
       initialRules={initialRules}
       initialTab={initialTab}

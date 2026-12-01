@@ -7,6 +7,7 @@ import {
   listAdminStudentsPaginated,
   listAdminThreadsPaginated,
 } from "@/lib/admin-list-service";
+import { getAdminOverviewMetrics } from "@/lib/admin-metrics-service";
 import { listCampaignsForAdmin } from "@/lib/campaign-service";
 import { listCollectionsForAdmin } from "@/lib/collection-service";
 import { getForumRules } from "@/lib/document-service";
@@ -53,6 +54,12 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-cache" };
 
   switch (resource) {
+    case "metrics": {
+      const months = searchParams.get("months");
+      return NextResponse.json(await getAdminOverviewMetrics(months), {
+        headers,
+      });
+    }
     case "rewards":
       return NextResponse.json(
         await listAdminRewardsPaginated({ page, pageSize }),

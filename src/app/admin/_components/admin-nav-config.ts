@@ -5,6 +5,7 @@ import {
   Flag,
   Gift,
   Layers,
+  LayoutDashboard,
   Medal,
   MessageSquareWarning,
   ScrollText,
@@ -36,7 +37,31 @@ export function buildAdminNavGroups(
 ): AdminNavGroup[] {
   const hasSuspicious =
     detectedSuspiciousCount !== null && detectedSuspiciousCount > 0;
+  const totalPendingTasks =
+    counts.openReportsCount +
+    counts.pendingRedemptionsCount +
+    counts.openFeedbacksCount;
   return [
+    {
+      heading: "Tổng quan",
+      items: [
+        {
+          id: "overview",
+          label: "Dashboard Tổng quan",
+          description:
+            "Theo dõi tăng trưởng người dùng, bài viết, bình luận, lời giải đúng, Research & News theo từng tháng.",
+          icon: LayoutDashboard,
+          badgeText:
+            totalPendingTasks > 0 ? `${totalPendingTasks} cần xử lý` : undefined,
+          badgeTone:
+            counts.openReportsCount > 0
+              ? "destructive"
+              : totalPendingTasks > 0
+                ? "bounty"
+                : "default",
+        },
+      ],
+    },
     {
       heading: "Cộng đồng & Nội dung",
       items: [

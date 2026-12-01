@@ -1,4 +1,5 @@
 export type AdminTabId =
+  | "overview"
   | "rewards"
   | "redemptions"
   | "students"
@@ -13,6 +14,7 @@ export type AdminTabId =
   | "settings";
 
 const VALID_ADMIN_TABS = new Set<AdminTabId>([
+  "overview",
   "rewards",
   "redemptions",
   "students",
@@ -31,5 +33,5 @@ export function normalizeAdminTab(raw?: string | null): AdminTabId {
   if (raw && VALID_ADMIN_TABS.has(raw as AdminTabId)) {
     return raw as AdminTabId;
   }
-  return "rewards";
+  return "overview";
 }

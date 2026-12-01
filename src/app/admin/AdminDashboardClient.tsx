@@ -7,9 +7,11 @@ import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AdminDashboardCounts } from "@/lib/admin-list-service";
+import type { AdminOverviewMetrics } from "@/lib/admin-metrics-rules";
 import type { PaginatedResult } from "@/lib/pagination";
 import type { ForumDocument, RewardItem, SiteSettings } from "@/lib/types";
-import { AdminRewardsTab, type AdminNotice } from "./_components/AdminRewardsTab";
+import { AdminOverviewTab } from "./_components/AdminOverviewTab";
+import type { AdminNotice } from "./_components/AdminRewardsTab";
 import {
   AdminSubNav,
   buildAdminNavGroups,
@@ -25,6 +27,12 @@ function AdminTabSkeleton() {
     </Card>
   );
 }
+
+const AdminRewardsTab = dynamic(
+  () =>
+    import("./_components/AdminRewardsTab").then((m) => m.AdminRewardsTab),
+  { loading: () => <AdminTabSkeleton /> }
+);
 
 const AdminRedemptionsTab = dynamic(
   () =>
@@ -101,14 +109,16 @@ export function AdminDashboardClient({
   isDemo,
   settings,
   counts,
+  initialMetrics,
   initialRewards,
   initialRules,
-  initialTab = "rewards",
+  initialTab = "overview",
   autoOpenCreate = false,
 }: {
   isDemo: boolean;
   settings: SiteSettings;
   counts: AdminDashboardCounts;
+  initialMetrics?: AdminOverviewMetrics;
   initialRewards?: PaginatedResult<RewardItem>;
   initialRules?: ForumDocument;
   initialTab?: AdminTabId;
@@ -150,7 +160,7 @@ export function AdminDashboardClient({
     setPendingCreate(false);
     setNotice(null);
     if (typeof window !== "undefined") {
-      const nextUrl = next === "rewards" ? "/admin" : `/admin?tab=${next}`;
+      const nextUrl = next === "overview" ? "/admin" : `/admin?tab=${next}`;
       window.history.replaceState(null, "", nextUrl);
     }
   }
@@ -256,6 +266,13 @@ export function AdminDashboardClient({
             </Alert>
           )}
 
+          {tab === "overview" && (
+            <AdminOverviewTab
+              counts={counts}
+              initialMetrics={initialMetrics}
+              onSelectTab={handleSelectTab}
+            />
+          )}
           {tab === "rewards" && (
             <AdminRewardsTab
               initialRewards={initialRewards}

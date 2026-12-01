@@ -49,6 +49,7 @@
 
 ### 7. Admin Portal Toàn diện (`/admin`)
 - Giao diện quản trị phân nhóm theo Sub-Sidebar + Drawer/Action Menu gọn gàng (code-splitting theo tab & modal):
+  - **Dashboard Tổng quan (tab mặc định):** Hàng đợi việc cần xử lý ngay (báo cáo vi phạm, đơn đổi quà chờ duyệt, góp ý mới), các chỉ số tăng trưởng theo từng tháng chuẩn giờ VN (`3 / 6 / 12 tháng`, so sánh `% MoM`) cho *Người dùng mới, Thread mới, Bình luận/Lời giải, Bài toán đã có lời giải, Lời giải được duyệt, Research, News, Huy hiệu & Đổi quà*, biểu đồ SVG thuần Light/Dark Mode và bảng đối chiếu chi tiết.
   - **Giải đấu & Huy hiệu:** Thiết kế trọn gói Campaign (thời gian từ ngày X tới ngày Y, màu bìa, bản nháp/công bố, xem trước bản nháp cho Admin), gắn bài thử thách hợp lệ, thiết kế nhiều mốc **Award + Điểm thưởng + Quà Shop + Huy hiệu (Icon & Màu sắc)**, theo dõi lịch sử nhận giải và xác nhận/hoàn tác trao quà Shop.
   - **Học sinh:** Tìm kiếm, điều chỉnh điểm theo **3 phạm vi** (*Cả hai / Chỉ điểm khả dụng / Chỉ tổng điểm đạt được*), chỉnh ngày gia nhập CLB, đặt lại mật khẩu, khóa/mở khóa tài khoản.
   - **Bài viết & Thưởng:** Ghim/đóng/xóa bài, đổi loại bài & hạn Thử thách Tuần, tùy chỉnh điểm thưởng lời giải và thưởng điểm cho tác giả bài viết hay.

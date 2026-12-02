@@ -810,18 +810,19 @@ export const getThreadSeoMeta = cache(
 
 export async function incrementThreadViewCount(
   threadId: string
-): Promise<boolean> {
+): Promise<number | null> {
   if (!isDatabaseConfigured() || !UUID_REGEX.test(threadId)) {
-    return false;
+    return null;
   }
   const sql = getSql();
   const rows = await sql`
     UPDATE public.threads
     SET view_count = view_count + 1
     WHERE id = ${threadId}
-    RETURNING id
+    RETURNING view_count
   `;
-  return rows.length > 0;
+  if (rows.length === 0) return null;
+  return Number(rows[0].view_count ?? 0);
 }
 
 function mapReplyRow(

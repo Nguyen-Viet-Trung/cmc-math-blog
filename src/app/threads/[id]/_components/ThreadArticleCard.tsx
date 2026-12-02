@@ -47,6 +47,7 @@ const ThreadEditForm = dynamic(
 
 interface ThreadArticleCardProps {
   thread: ThreadDetail;
+  viewCount: number;
   discussion: ThreadDiscussionSnapshot;
   viewer: UserProfile | null;
   isThreadOwner: boolean;
@@ -72,6 +73,7 @@ interface ThreadArticleCardProps {
 
 export function ThreadArticleCard({
   thread,
+  viewCount,
   discussion,
   viewer,
   isThreadOwner,
@@ -248,7 +250,7 @@ export function ThreadArticleCard({
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="text-xs tabular-nums text-muted-foreground">
-                  {thread.viewCount} lượt xem
+                  {viewCount} lượt xem
                 </span>
                 <Button
                   type="button"

@@ -58,7 +58,12 @@ export function ThreadInteractive({
     seq: number;
   } | null>(null);
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
+  const [viewCount, setViewCount] = useState(thread.viewCount);
   const [feedback, setFeedback] = useState<ThreadReplyFeedback | null>(null);
+
+  useEffect(() => {
+    setViewCount(thread.viewCount);
+  }, [thread.id, thread.viewCount]);
 
   useEffect(() => {
     setClientNowMs(Date.now());
@@ -68,10 +73,26 @@ export function ThreadInteractive({
   useEffect(() => {
     if (viewTrackedRef.current === thread.id) return;
     viewTrackedRef.current = thread.id;
+    let active = true;
     void fetch(`/api/threads/${thread.id}/view`, {
       method: "POST",
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { viewCount?: unknown } | null) => {
+        if (
+          active &&
+          data &&
+          typeof data.viewCount === "number" &&
+          Number.isFinite(data.viewCount)
+        ) {
+          setViewCount(data.viewCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [thread.id]);
 
   const {
@@ -406,6 +427,7 @@ export function ThreadInteractive({
     <div className="flex flex-col gap-6">
       <ThreadArticleCard
         thread={thread}
+        viewCount={viewCount}
         discussion={discussion}
         viewer={viewer}
         isThreadOwner={isThreadOwner}

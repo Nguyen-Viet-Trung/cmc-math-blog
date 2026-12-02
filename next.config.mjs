@@ -33,7 +33,7 @@ const nextConfig = {
       "@radix-ui/react-tabs",
     ],
     staleTimes: {
-      dynamic: 30,
+      dynamic: 0,
       static: 180,
     },
   },

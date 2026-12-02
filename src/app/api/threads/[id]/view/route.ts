@@ -1,4 +1,6 @@
-import { after, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { NextResponse } from "next/server";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { isDatabaseConfigured } from "@/lib/env";
 import { incrementThreadViewCount } from "@/lib/forum-service";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -33,13 +35,16 @@ export async function POST(
     return NextResponse.json({ ok: true, deduped: true });
   }
 
-  after(async () => {
-    try {
-      await incrementThreadViewCount(id);
-    } catch {
-      // ignore non-critical view counter failure
+  try {
+    const viewCount = await incrementThreadViewCount(id);
+    if (viewCount !== null) {
+      revalidateTag(CACHE_TAGS.threads);
+      revalidateTag(CACHE_TAGS.threadDetail);
+      return NextResponse.json({ ok: true, deduped: false, viewCount });
     }
-  });
+  } catch {
+    // ignore non-critical view counter failure
+  }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, deduped: false });
 }

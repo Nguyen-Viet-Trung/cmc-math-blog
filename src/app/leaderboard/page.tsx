@@ -1,7 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -11,150 +11,157 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { UrlPaginationBar } from "@/components/UrlPaginationBar";
-import { getLeaderboardPaginated } from "@/lib/forum-service";
+import {
+  getCurrentUserId,
+  getLeaderboard,
+  getLeaderboardPaginated,
+} from "@/lib/forum-service";
+import {
+  getMonthCountdownVN,
+  normalizeLeaderboardPeriod,
+} from "@/lib/leaderboard-rules";
+import {
+  getMonthlyLeaderboardPaginated,
+  getViewerLeaderboardRank,
+} from "@/lib/leaderboard-service";
 import { normalizePagination } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
+import { LeaderboardMyRankBanner } from "./_components/LeaderboardMyRankBanner";
+import { LeaderboardPeriodTabs } from "./_components/LeaderboardPeriodTabs";
+import { LeaderboardPodium } from "./_components/LeaderboardPodium";
+import { LeaderboardRankTable } from "./_components/LeaderboardRankTable";
+
+export const metadata: Metadata = {
+  title: "Bảng Vàng Cao Thủ Giải Toán",
+  description:
+    "Xếp hạng học sinh theo tổng điểm cống hiến và số lời giải đúng (toàn kỳ và theo tháng) tại CMC — CMA MATHS CLUB.",
+};
 
 export default async function LeaderboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pageSize?: string }>;
+  searchParams: Promise<{
+    period?: string;
+    page?: string;
+    pageSize?: string;
+  }>;
 }) {
-  const params = await searchParams;
+  const [params, viewerId] = await Promise.all([
+    searchParams,
+    getCurrentUserId(),
+  ]);
+  const period = normalizeLeaderboardPeriod(params.period);
   const { page, pageSize } = normalizePagination(
     params.page,
     params.pageSize,
     20,
     50
   );
-  const paginated = await getLeaderboardPaginated(page, pageSize);
+
+  const [paginated, viewerRank, topOnePoints] = await Promise.all([
+    period === "month"
+      ? getMonthlyLeaderboardPaginated(page, pageSize)
+      : getLeaderboardPaginated(page, pageSize),
+    viewerId ? getViewerLeaderboardRank(viewerId, period) : Promise.resolve(null),
+    page > 1
+      ? period === "month"
+        ? getMonthlyLeaderboardPaginated(1, 1).then(
+            (res) => res.items[0]?.totalEarnedPoints ?? 0
+          )
+        : getLeaderboard(1).then((items) => items[0]?.totalEarnedPoints ?? 0)
+      : Promise.resolve(0),
+  ]);
+
   const rankedLeaders = paginated.items;
-  const rankOffset = (paginated.page - 1) * paginated.pageSize;
+  const isFirstPage = paginated.page === 1;
+  const podiumEntries = isFirstPage ? rankedLeaders.slice(0, 3) : [];
+  const tableEntries = isFirstPage ? rankedLeaders.slice(3) : rankedLeaders;
+  const tableStartRank = isFirstPage
+    ? 4
+    : (paginated.page - 1) * paginated.pageSize + 1;
+
+  const topLeaderPoints = isFirstPage
+    ? (rankedLeaders[0]?.totalEarnedPoints ?? 0)
+    : topOnePoints || (rankedLeaders[0]?.totalEarnedPoints ?? 0);
+
+  const monthCountdown = getMonthCountdownVN();
+  const periodLabel =
+    period === "month" ? monthCountdown.monthLabel : "Tổng điểm tích lũy";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="border-b border-border pb-4">
-        <h1 className="heading-1">Bảng Vàng Cao Thủ Giải Toán</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Xếp hạng dựa trên tổng điểm cống hiến và số lời giải đúng (không giảm
-          thứ hạng khi đổi quà).
-        </p>
+      <header className="space-y-4 border-b border-border pb-5 text-center">
+        <div className="space-y-1.5">
+          <h1 className="heading-1 inline-flex items-center justify-center gap-2">
+            <Trophy className="h-6 w-6 text-bounty" aria-hidden="true" />
+            Bảng Vàng Cao Thủ Giải Toán
+          </h1>
+          <p className="mx-auto max-w-xl text-sm text-muted-foreground">
+            Xếp hạng dựa trên tổng điểm cống hiến và số lời giải đúng (không
+            giảm thứ hạng khi đổi quà).
+          </p>
+        </div>
+
+        <LeaderboardPeriodTabs
+          period={period}
+          pageSize={pageSize}
+          monthCountdown={monthCountdown}
+        />
       </header>
 
       {rankedLeaders.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Trophy aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>
-              Chưa có học sinh nào ghi điểm trên Bảng Vàng
-            </EmptyTitle>
-            <EmptyDescription>
-              Khi lời giải của bạn được chọn làm lời giải đúng, điểm tích lũy và
-              thứ hạng sẽ tự động xuất hiện tại đây.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button asChild size="sm">
-              <Link href="/">Xem các bài toán đang chờ lời giải</Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
+        <div className="space-y-4">
+          <LeaderboardMyRankBanner
+            viewerRank={viewerRank}
+            isLoggedIn={Boolean(viewerId)}
+            period={period}
+          />
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Trophy aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                {period === "month"
+                  ? `Chưa có học sinh nào ghi điểm trong ${monthCountdown.monthLabel}`
+                  : "Chưa có học sinh nào ghi điểm trên Bảng Vàng"}
+              </EmptyTitle>
+              <EmptyDescription>
+                Khi lời giải của bạn được chọn làm lời giải đúng hoặc nhận
+                thưởng giải đấu, thứ hạng sẽ tự động xuất hiện tại đây.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button asChild size="sm">
+                <Link href="/?status=unanswered" prefetch={false}>
+                  Xem các bài toán đang chờ lời giải
+                </Link>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </div>
       ) : (
-        <div className="space-y-3">
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground">
-                  <tr>
-                    <th className="w-16 px-4 py-3">Hạng</th>
-                    <th className="px-4 py-3">Học sinh</th>
-                    <th className="px-4 py-3">Khối lớp</th>
-                    <th className="px-4 py-3 text-center">Lời giải đúng</th>
-                    <th className="px-4 py-3 text-right">Tổng điểm</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rankedLeaders.map((u, idx) => {
-                    const globalIdx = rankOffset + idx;
-                    return (
-                      <tr
-                        key={u.id}
-                        className="transition-colors hover:bg-muted/35"
-                      >
-                        <td className="px-4 py-3 font-mono text-xs font-semibold tabular-nums">
-                          <span
-                            className={cn(
-                              globalIdx === 0
-                                ? "text-bounty"
-                                : globalIdx === 1
-                                  ? "text-foreground"
-                                  : globalIdx === 2
-                                    ? "text-bounty/80"
-                                    : "text-muted-foreground"
-                            )}
-                          >
-                            #{globalIdx + 1}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Link
-                            href={`/members/${u.id}`}
-                            prefetch={false}
-                            className="group flex items-center gap-2.5"
-                          >
-                            {u.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={u.avatarUrl}
-                                alt={u.displayName}
-                                width={28}
-                                height={28}
-                                loading="lazy"
-                                className="h-7 w-7 rounded-full border border-border object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
-                                {u.displayName.slice(0, 1).toUpperCase()}
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate font-medium text-foreground group-hover:text-primary">
-                                {u.displayName}
-                                {u.nickname && (
-                                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                                    ({u.nickname})
-                                  </span>
-                                )}
-                              </p>
-                              {u.bio && (
-                                <p className="line-clamp-1 text-xs text-muted-foreground">
-                                  {u.bio}
-                                </p>
-                              )}
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-muted-foreground">
-                          {u.gradeLevel}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-success">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {u.solvedCount}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                          {u.totalEarnedPoints} điểm
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+        <div className="space-y-5">
+          {podiumEntries.length > 0 && (
+            <LeaderboardPodium
+              topThree={podiumEntries}
+              viewerId={viewerId}
+              periodLabel={periodLabel}
+            />
+          )}
+
+          <LeaderboardMyRankBanner
+            viewerRank={viewerRank}
+            isLoggedIn={Boolean(viewerId)}
+            period={period}
+          />
+
+          <LeaderboardRankTable
+            entries={tableEntries}
+            startRank={tableStartRank}
+            viewerId={viewerId}
+            topLeaderPoints={topLeaderPoints}
+            pointsLabel={period === "month" ? "Điểm tháng" : "Điểm tích lũy"}
+          />
 
           <UrlPaginationBar
             ariaLabel="Phân trang Bảng vàng"
@@ -165,6 +172,9 @@ export default async function LeaderboardPage({
             pageSize={paginated.pageSize}
             defaultPageSize={20}
             pageSizeOptions={[10, 20, 30, 50]}
+            queryParams={{
+              period: period === "month" ? "month" : undefined,
+            }}
             itemLabel="học sinh"
           />
         </div>

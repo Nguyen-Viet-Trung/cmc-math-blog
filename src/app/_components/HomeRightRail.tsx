@@ -7,6 +7,7 @@ import type {
   RewardItem,
   ThreadSummary,
 } from "@/lib/types";
+import { HomeLeaderboardWidget } from "./HomeLeaderboardWidget";
 
 interface HomeRightRailProps {
   activeLeaders: PublicLeaderboardEntry[];
@@ -73,55 +74,7 @@ export function HomeRightRail({
           </ul>
         </div>
       )}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="section-label">Bảng vàng</h2>
-          <Link
-            href="/leaderboard"
-            prefetch={false}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            Xem tất cả
-          </Link>
-        </div>
-
-        {activeLeaders.length === 0 ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Chưa có học sinh nào ghi điểm. Giải bài hoặc đóng góp bài News /
-            Research để xuất hiện tại đây.
-          </p>
-        ) : (
-          <ol className="divide-y divide-border/70">
-            {activeLeaders.map((u, i) => (
-              <li
-                key={u.id}
-                className="flex items-baseline justify-between gap-3 py-2 text-xs"
-              >
-                <div className="flex min-w-0 items-baseline gap-2.5">
-                  <span className="w-4 shrink-0 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-                    {i + 1}.
-                  </span>
-                  <div className="min-w-0">
-                    <Link
-                      href={`/members/${u.id}`}
-                      prefetch={false}
-                      className="block truncate font-medium text-foreground hover:text-primary"
-                    >
-                      {u.displayName}
-                    </Link>
-                    <p className="text-[11px] text-muted-foreground">
-                      {u.solvedCount} bài giải đúng
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 font-semibold tabular-nums text-foreground">
-                  {u.totalEarnedPoints}đ
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      <HomeLeaderboardWidget activeLeaders={activeLeaders} />
 
       <div className="border-t border-border pt-6">
         <div className="mb-3 flex items-center justify-between">

@@ -12,15 +12,16 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Sigma,
 } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
+import { ClubContactLinks, ClubLogo } from "@/components/ClubLogo";
 import { NotificationBell } from "@/components/NotificationBell";
 import { SetupBanner } from "@/components/SetupBanner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAppSession } from "@/hooks/useAppSession";
+import { CLUB_BRAND } from "@/lib/club-brand";
 import { clearAllDraftsInStorage } from "@/lib/math-draft";
 import { getRoutePageTitle, SIDEBAR_STORAGE_KEY } from "@/lib/navigation";
 
@@ -203,9 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 prefetch={false}
                 className="flex items-center gap-2 lg:hidden"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <Sigma className="h-3.5 w-3.5" />
-                </span>
+                <ClubLogo size="md" />
                 <span className="text-sm font-bold tracking-tight text-foreground">
                   {siteName}
                 </span>
@@ -247,6 +246,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
 
               {user && <NotificationBell />}
+
+              <ClubContactLinks variant="header" />
+              <span
+                aria-hidden="true"
+                className="hidden h-4 w-px bg-border md:inline-block"
+              />
 
               <ThemeToggle />
 
@@ -296,15 +301,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        <footer className="mt-8 flex min-h-[60px] items-center border-t border-border py-2 lg:h-[60px] lg:py-0">
-          <div className="mx-auto flex w-full max-w-[1220px] flex-wrap items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            <span className="font-medium text-foreground/80">
-              {siteName} · CMA MATHS CLUB blog
-            </span>
-            <span className="italic">
+        <footer className="mt-8 border-t border-border bg-card/30">
+          <div className="mx-auto flex w-full max-w-[1220px] flex-col gap-3 px-4 py-4 text-xs text-muted-foreground sm:px-6 lg:min-h-[60px] lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                href="/"
+                prefetch={false}
+                className="inline-flex items-center gap-2 font-semibold text-foreground transition-opacity hover:opacity-85"
+              >
+                <ClubLogo size="sm" />
+                <span>
+                  {siteName}
+                  <span className="font-normal text-muted-foreground">
+                    {" - "}
+                    {CLUB_BRAND.fullName}
+                  </span>
+                </span>
+              </Link>
+              <ClubContactLinks variant="footer" />
+            </div>
+            <p className="italic text-muted-foreground/90">
               &ldquo;Nhà toán học xuất sắc nhìn thấy sự tương đồng giữa các phép
               chứng minh.&rdquo; — S. Banach
-            </span>
+            </p>
           </div>
         </footer>
       </div>

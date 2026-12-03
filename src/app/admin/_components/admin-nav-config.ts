@@ -43,11 +43,11 @@ export function buildAdminNavGroups(
     counts.openFeedbacksCount;
   return [
     {
-      heading: "Tổng quan",
+      heading: "Thống kê",
       items: [
         {
           id: "overview",
-          label: "Dashboard Tổng quan",
+          label: "Tổng quan",
           description:
             "Theo dõi tăng trưởng người dùng, bài viết, bình luận, lời giải đúng, Research & News theo từng tháng.",
           icon: LayoutDashboard,

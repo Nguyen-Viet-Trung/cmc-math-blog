@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { QueryProvider } from "@/components/QueryProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { CLUB_BRAND } from "@/lib/club-brand";
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["vietnamese", "latin"],
@@ -25,7 +26,9 @@ export const metadata: Metadata = {
     template: "%s | CMC",
   },
   icons: {
-    icon: "/icon.svg",
+    icon: [{ url: CLUB_BRAND.logoPath, type: "image/jpeg" }],
+    shortcut: CLUB_BRAND.logoPath,
+    apple: CLUB_BRAND.logoPath,
   },
   description:
     "CMA MATHS CLUB blog (CMC) — Cộng đồng học sinh hỏi đáp bài tập Toán học, bài News & Research, gõ công thức LaTeX, chia sẻ lời giải hay và tích điểm đổi quà.",
@@ -36,12 +39,14 @@ export const metadata: Metadata = {
     title: "CMC — CMA MATHS CLUB blog",
     description:
       "Cộng đồng học sinh hỏi đáp Toán học, bài News & Research, hỗ trợ LaTeX và tích điểm đổi quà.",
+    images: [{ url: CLUB_BRAND.logoPath, alt: CLUB_BRAND.logoAlt }],
   },
   twitter: {
     card: "summary",
     title: "CMC — CMA MATHS CLUB blog",
     description:
       "Cộng đồng học sinh hỏi đáp Toán học, bài News & Research, hỗ trợ LaTeX và tích điểm đổi quà.",
+    images: [CLUB_BRAND.logoPath],
   },
 };
 

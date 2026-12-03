@@ -3,18 +3,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   Calendar,
   CheckCircle2,
+  FileText,
   FlaskConical,
   MessageSquare,
   Newspaper,
   Sparkles,
+  Trophy,
 } from "lucide-react";
 import {
   CampaignBadgePill,
   UserBadgesCabinet,
 } from "@/components/CampaignBadgePill";
-import { MemberSafetyControls } from "@/components/MemberSafetyControls";
+import {
+  FollowStatsPills,
+  MemberSafetyControls,
+} from "@/components/MemberSafetyControls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,6 +80,7 @@ export default async function MemberProfilePage({
     notFound();
   }
   const canInteractWithMember = Boolean(viewerId && viewerId !== member.id);
+  const totalContributions = member.threadsCount + member.repliesCount;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -143,20 +150,11 @@ export default async function MemberProfilePage({
                 canInteract
               />
             ) : isFeatureEnabled("followSystem") ? (
-              <div className="pt-1">
-                <p className="text-xs tabular-nums text-muted-foreground">
-                  <strong className="font-semibold text-foreground">
-                    {followSummary.followersCount}
-                  </strong>{" "}
-                  người theo dõi
-                  <span aria-hidden="true" className="mx-1.5">
-                    ·
-                  </span>
-                  Đang theo dõi{" "}
-                  <strong className="font-semibold text-foreground">
-                    {followSummary.followingCount}
-                  </strong>
-                </p>
+              <div className="pt-1.5">
+                <FollowStatsPills
+                  followersCount={followSummary.followersCount}
+                  followingCount={followSummary.followingCount}
+                />
               </div>
             ) : null}
 
@@ -185,39 +183,85 @@ export default async function MemberProfilePage({
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-border pt-5 text-center tabular-nums sm:grid-cols-4">
-          <div>
-            <p className="text-lg font-bold text-foreground sm:text-xl">
-              {member.totalEarnedPoints}đ
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Điểm cống hiến
-            </p>
+        <div className="mt-6 border-t border-border pt-5 tabular-nums">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="col-span-2 flex items-center gap-3 rounded-lg border border-border/80 bg-muted/30 px-3.5 py-3 sm:col-span-1">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Trophy className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-muted-foreground">
+                  Điểm cống hiến
+                </p>
+                <p className="mt-0.5 text-lg font-bold leading-tight text-foreground sm:text-xl">
+                  {member.totalEarnedPoints.toLocaleString("vi-VN")}đ
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-muted/30 px-3.5 py-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-success-border/60 bg-success-surface text-success">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-muted-foreground">
+                  Lời giải đúng
+                </p>
+                <p className="mt-0.5 text-lg font-bold leading-tight text-success sm:text-xl">
+                  {member.solvedCount.toLocaleString("vi-VN")}
+                </p>
+              </div>
+            </div>
+
+            <a
+              href="#badges"
+              className="group flex items-center gap-3 rounded-lg border border-border/80 bg-muted/30 px-3.5 py-3 transition-colors hover:border-bounty-border hover:bg-muted/55"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-bounty-border/60 bg-bounty-surface text-bounty">
+                <Award className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                  Huy hiệu &amp; Giải
+                </p>
+                <p className="mt-0.5 text-lg font-bold leading-tight text-bounty sm:text-xl">
+                  {badges.length.toLocaleString("vi-VN")}
+                </p>
+              </div>
+            </a>
           </div>
-          <div className="sm:border-l sm:border-border">
-            <p className="text-lg font-bold text-success sm:text-xl">
-              {member.solvedCount}
-            </p>
-            <p className="text-[11px] text-muted-foreground">Lời giải đúng</p>
-          </div>
-          <a
-            href="#badges"
-            className="rounded-md transition-colors hover:bg-muted/50 sm:border-l sm:border-border"
-          >
-            <p className="text-lg font-bold text-bounty sm:text-xl">
-              {badges.length}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Huy hiệu &amp; Giải
-            </p>
-          </a>
-          <div className="sm:border-l sm:border-border">
-            <p className="text-lg font-bold text-foreground sm:text-xl">
-              {member.threadsCount} · {member.repliesCount}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Bài đăng · Bình luận
-            </p>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-background/60 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <a
+                href="#member-threads"
+                className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <FileText className="h-3.5 w-3.5 text-primary/80" />
+                <strong className="font-semibold text-foreground">
+                  {member.threadsCount.toLocaleString("vi-VN")}
+                </strong>
+                <span>bài đăng</span>
+              </a>
+              <span
+                aria-hidden="true"
+                className="hidden h-3.5 w-px bg-border sm:inline-block"
+              />
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <MessageSquare className="h-3.5 w-3.5 text-muted-foreground/90" />
+                <strong className="font-semibold text-foreground">
+                  {member.repliesCount.toLocaleString("vi-VN")}
+                </strong>
+                <span>bình luận</span>
+              </span>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              Tổng{" "}
+              <strong className="font-semibold text-foreground">
+                {totalContributions.toLocaleString("vi-VN")}
+              </strong>{" "}
+              đóng góp
+            </span>
           </div>
         </div>
       </Card>
@@ -228,7 +272,7 @@ export default async function MemberProfilePage({
         ownerName={member.displayName}
       />
 
-      <section className="space-y-3">
+      <section id="member-threads" className="scroll-mt-16 space-y-3">
         <h2 className="heading-2">
           Bài viết đã đóng góp ({member.threadsCount})
         </h2>

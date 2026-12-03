@@ -21,6 +21,11 @@ import {
 import { formatDateTimeVN, getThreadTypeLabel } from "@/lib/format";
 import type { AdminThreadManageItem, ThreadType } from "@/lib/types";
 import type { AdminNotice } from "./AdminRewardsTab";
+import {
+  ADMIN_STICKY_ACTION_TD,
+  ADMIN_STICKY_ACTION_TH,
+  AdminTableShell,
+} from "./AdminTableShell";
 import { AdminThreadAwardDialog } from "./modals/AdminThreadAwardDialog";
 
 const THREAD_TYPES: { key: ThreadType; label: string }[] = [
@@ -167,95 +172,93 @@ export function AdminThreadsTab({
         </Card>
       ) : (
         <>
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Bài viết &amp; Tác giả</th>
-                    <th className="whitespace-nowrap px-3 py-3">Phân loại</th>
-                    <th className="whitespace-nowrap px-3 py-3 text-center">
-                      Tương tác
-                    </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-right">
-                      Thưởng TG
-                    </th>
-                    <th className="w-[136px] whitespace-nowrap px-4 py-3 text-right">
-                      Thao tác
-                    </th>
+          <AdminTableShell>
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="border-b border-border bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-3.5 py-3">Bài viết &amp; Tác giả</th>
+                  <th className="whitespace-nowrap px-3 py-3">Phân loại</th>
+                  <th className="whitespace-nowrap px-3 py-3 text-center">
+                    Tương tác
+                  </th>
+                  <th className="whitespace-nowrap px-3 py-3 text-right">
+                    Thưởng TG
+                  </th>
+                  <th className={`w-[136px] ${ADMIN_STICKY_ACTION_TH}`}>
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {data.items.map((t) => (
+                  <tr
+                    key={t.id}
+                    className="group transition-colors hover:bg-muted/30"
+                  >
+                    <td className="max-w-[340px] px-3.5 py-3">
+                      <Link
+                        href={`/threads/${t.id}`}
+                        prefetch={false}
+                        target="_blank"
+                        className="line-clamp-2 font-semibold leading-snug text-foreground hover:text-primary"
+                      >
+                        {t.title}
+                      </Link>
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                        <span className="font-medium text-foreground/80">
+                          {t.authorName}
+                        </span>{" "}
+                        · {t.categoryName} · {t.gradeTag} ·{" "}
+                        {formatDateTimeVN(t.createdAt)}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <Badge
+                        variant={
+                          t.threadType === "question" ? "outline" : "subtle"
+                        }
+                        className="text-[10px]"
+                      >
+                        {getThreadTypeLabel(t.threadType)}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-center text-xs tabular-nums text-muted-foreground">
+                      {t.replyCount} BL · {t.viewCount} xem
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-semibold tabular-nums">
+                      {t.authorRewardPoints > 0 ? (
+                        <span className="text-bounty">
+                          +{t.authorRewardPoints}đ
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className={ADMIN_STICKY_ACTION_TD}>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === t.id || t.authorBanned}
+                          onClick={() => setAwardTarget(t)}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          <Gift className="h-3 w-3 text-bounty" />
+                          Thưởng
+                        </Button>
+                        <ActionMenu
+                          items={buildThreadMenu(t)}
+                          disabled={busyId === t.id}
+                          triggerLabel={`Thao tác bài ${t.title}`}
+                        />
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {data.items.map((t) => (
-                    <tr
-                      key={t.id}
-                      className="transition-colors hover:bg-muted/30"
-                    >
-                      <td className="max-w-[360px] px-4 py-3">
-                        <Link
-                          href={`/threads/${t.id}`}
-                          prefetch={false}
-                          target="_blank"
-                          className="line-clamp-2 font-semibold leading-snug text-foreground hover:text-primary"
-                        >
-                          {t.title}
-                        </Link>
-                        <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                          <span className="font-medium text-foreground/80">
-                            {t.authorName}
-                          </span>{" "}
-                          · {t.categoryName} · {t.gradeTag} ·{" "}
-                          {formatDateTimeVN(t.createdAt)}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <Badge
-                          variant={
-                            t.threadType === "question" ? "outline" : "subtle"
-                          }
-                          className="text-[10px]"
-                        >
-                          {getThreadTypeLabel(t.threadType)}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-center text-xs tabular-nums text-muted-foreground">
-                        {t.replyCount} BL · {t.viewCount} xem
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-semibold tabular-nums">
-                        {t.authorRewardPoints > 0 ? (
-                          <span className="text-bounty">
-                            +{t.authorRewardPoints}đ
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busyId === t.id || t.authorBanned}
-                            onClick={() => setAwardTarget(t)}
-                            className="h-7 px-2.5 text-xs"
-                          >
-                            <Gift className="h-3 w-3 text-bounty" />
-                            Thưởng
-                          </Button>
-                          <ActionMenu
-                            items={buildThreadMenu(t)}
-                            disabled={busyId === t.id}
-                            triggerLabel={`Thao tác bài ${t.title}`}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                ))}
+              </tbody>
+            </table>
+          </AdminTableShell>
 
           <PaginationBar
             page={data.page}

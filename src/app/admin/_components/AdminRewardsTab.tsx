@@ -23,6 +23,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminPaginatedList } from "@/hooks/useAdminPaginatedList";
 import type { PaginatedResult } from "@/lib/pagination";
 import type { RewardItem } from "@/lib/types";
+import {
+  ADMIN_STICKY_ACTION_TD,
+  ADMIN_STICKY_ACTION_TH,
+  AdminTableShell,
+} from "./AdminTableShell";
 
 const AdminRewardDrawer = dynamic(
   () =>
@@ -142,111 +147,109 @@ export function AdminRewardsTab({
         </Empty>
       ) : (
         <>
-          <Card className="overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">Phần quà</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right">
-                      Mốc đổi
-                    </th>
-                    <th className="whitespace-nowrap px-4 py-3 text-center">
-                      Tồn kho
-                    </th>
-                    <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
-                    <th className="w-[120px] whitespace-nowrap px-4 py-3 text-right">
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rewardsData.items.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="transition-colors hover:bg-muted/30"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {r.imageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={r.imageUrl}
-                              alt={r.name}
-                              loading="lazy"
-                              className="h-11 w-11 shrink-0 rounded-md border border-border object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-bounty-surface text-bounty">
-                              <Gift className="h-4 w-4" />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold text-foreground">
-                              {r.name}
-                            </p>
-                            {r.description && (
-                              <p className="line-clamp-1 text-xs text-muted-foreground">
-                                {r.description}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-bounty">
-                        {r.pointsCost}đ
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-center font-medium tabular-nums">
-                        {r.stock}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <Badge
-                          variant={r.isActive ? "success" : "secondary"}
-                          className="text-[10px]"
-                        >
-                          {r.isActive ? "Đang mở" : "Đang ẩn"}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEditDrawer(r)}
-                            className="h-7 px-2.5 text-xs"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Sửa
-                          </Button>
-                          <ActionMenu
-                            triggerLabel={`Thao tác cho ${r.name}`}
-                            items={[
-                              {
-                                id: "edit",
-                                label: "Sửa mốc điểm / kho",
-                                icon: <Pencil className="h-3.5 w-3.5" />,
-                                onSelect: () => openEditDrawer(r),
-                              },
-                              {
-                                id: "delete",
-                                label: "Xóa / Ẩn phần quà",
-                                icon: <Trash2 className="h-3.5 w-3.5" />,
-                                variant: "destructive",
-                                separatorBefore: true,
-                                disabled: deleting,
-                                onSelect: () => setDeleteTarget(r),
-                              },
-                            ]}
+          <AdminTableShell>
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="border-b border-border bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-3.5 py-3">Phần quà</th>
+                  <th className="whitespace-nowrap px-3.5 py-3 text-right">
+                    Mốc đổi
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3 text-center">
+                    Tồn kho
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">Trạng thái</th>
+                  <th className={`w-[120px] ${ADMIN_STICKY_ACTION_TH}`}>
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rewardsData.items.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="group transition-colors hover:bg-muted/30"
+                  >
+                    <td className="px-3.5 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        {r.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={r.imageUrl}
+                            alt={r.name}
+                            loading="lazy"
+                            className="h-11 w-11 shrink-0 rounded-md border border-border object-cover"
                           />
+                        ) : (
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-bounty-surface text-bounty">
+                            <Gift className="h-4 w-4" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-foreground">
+                            {r.name}
+                          </p>
+                          {r.description && (
+                            <p className="line-clamp-1 text-xs text-muted-foreground">
+                              {r.description}
+                            </p>
+                          )}
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums text-bounty">
+                      {r.pointsCost}đ
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 text-center font-medium tabular-nums">
+                      {r.stock}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3">
+                      <Badge
+                        variant={r.isActive ? "success" : "secondary"}
+                        className="text-[10px]"
+                      >
+                        {r.isActive ? "Đang mở" : "Đang ẩn"}
+                      </Badge>
+                    </td>
+                    <td className={ADMIN_STICKY_ACTION_TD}>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEditDrawer(r)}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Sửa
+                        </Button>
+                        <ActionMenu
+                          triggerLabel={`Thao tác cho ${r.name}`}
+                          items={[
+                            {
+                              id: "edit",
+                              label: "Sửa mốc điểm / kho",
+                              icon: <Pencil className="h-3.5 w-3.5" />,
+                              onSelect: () => openEditDrawer(r),
+                            },
+                            {
+                              id: "delete",
+                              label: "Xóa / Ẩn phần quà",
+                              icon: <Trash2 className="h-3.5 w-3.5" />,
+                              variant: "destructive",
+                              separatorBefore: true,
+                              disabled: deleting,
+                              onSelect: () => setDeleteTarget(r),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </AdminTableShell>
 
           <PaginationBar
             page={rewardsData.page}

@@ -2,6 +2,11 @@
 
 import { Card } from "@/components/ui/card";
 import type { AdminOverviewMetrics } from "@/lib/admin-metrics-rules";
+import {
+  ADMIN_STICKY_LEFT_TD,
+  ADMIN_STICKY_LEFT_TH,
+  AdminTableShell,
+} from "../AdminTableShell";
 
 export function AdminMonthlyTable({
   metrics,
@@ -105,111 +110,134 @@ export function AdminMonthlyTable({
       </Card>
 
       {/* Bảng đối chiếu chi tiết theo từng tháng */}
-      <Card className="overflow-hidden">
-        <div className="border-b border-border px-4 py-3">
-          <h3 className="text-sm font-semibold text-foreground">
-            Chi tiết chỉ số theo từng tháng ({metrics.months} tháng gần nhất)
-          </h3>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs tabular-nums">
-            <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground">
-              <tr>
-                <th className="px-3.5 py-2.5">Tháng</th>
-                <th className="px-3 py-2.5 text-right">HS mới</th>
-                <th className="px-3 py-2.5 text-right">Thread</th>
-                <th className="px-3 py-2.5 text-right">Bình luận</th>
-                <th className="px-3 py-2.5 text-right">Đã giải</th>
-                <th className="px-3 py-2.5 text-right">Duyệt LG</th>
-                <th className="px-3 py-2.5 text-right">Research</th>
-                <th className="px-3 py-2.5 text-right">News</th>
-                <th className="px-3 py-2.5 text-right">Huy hiệu</th>
-                <th className="px-3.5 py-2.5 text-right">Đổi quà</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {[...series].reverse().map((row, idx) => (
-                <tr
-                  key={row.monthKey}
-                  className={
-                    idx === 0
-                      ? "bg-primary/5 font-medium"
-                      : "hover:bg-muted/30"
-                  }
+      <AdminTableShell
+        header={
+          <div className="px-4 py-3">
+            <h3 className="text-sm font-semibold text-foreground">
+              Chi tiết chỉ số theo từng tháng ({metrics.months} tháng gần nhất)
+            </h3>
+          </div>
+        }
+      >
+        <table className="w-full text-left text-xs tabular-nums">
+          <thead className="border-b border-border bg-muted/60 text-[11px] font-semibold text-muted-foreground">
+            <tr>
+              <th className={ADMIN_STICKY_LEFT_TH}>Tháng</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                HS mới
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Thread
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Bình luận
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Đã giải
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Duyệt LG
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Research
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">News</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">
+                Huy hiệu
+              </th>
+              <th className="whitespace-nowrap px-3.5 py-2.5 text-right">
+                Đổi quà
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {[...series].reverse().map((row, idx) => (
+              <tr
+                key={row.monthKey}
+                className={
+                  idx === 0
+                    ? "group bg-primary/5 font-medium"
+                    : "group hover:bg-muted/30"
+                }
+              >
+                <td
+                  className={`${ADMIN_STICKY_LEFT_TD} font-medium text-foreground ${
+                    idx === 0 ? "border-l-2 border-l-primary" : ""
+                  }`}
                 >
-                  <td className="whitespace-nowrap px-3.5 py-2.5 font-medium text-foreground">
-                    {row.fullLabel}
-                    {idx === 0 && (
-                      <span className="ml-1.5 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                        Hiện tại
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-foreground">
-                    {row.newUsers}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-foreground">
-                    {row.newThreads}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-foreground">
-                    {row.newReplies}
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-semibold text-success">
-                    {row.solvedThreads}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-success">
-                    {row.acceptedReplies}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-primary">
-                    {row.researchCount}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-bounty">
-                    {row.newsCount}
-                  </td>
-                  <td className="px-3 py-2.5 text-right text-bounty">
-                    {row.awardsGranted}
-                  </td>
-                  <td className="px-3.5 py-2.5 text-right text-muted-foreground">
-                    {row.redemptionsCount}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t border-border bg-muted/40 font-semibold text-foreground">
-              <tr>
-                <td className="px-3.5 py-2.5">Tổng {metrics.months} tháng</td>
-                <td className="px-3 py-2.5 text-right">
-                  {totalsInRange.newUsers}
+                  {row.fullLabel}
+                  {idx === 0 && (
+                    <span className="ml-1.5 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      Hiện tại
+                    </span>
+                  )}
                 </td>
-                <td className="px-3 py-2.5 text-right">
-                  {totalsInRange.newThreads}
+                <td className="px-3 py-2.5 text-right text-foreground">
+                  {row.newUsers}
                 </td>
-                <td className="px-3 py-2.5 text-right">
-                  {totalsInRange.newReplies}
+                <td className="px-3 py-2.5 text-right text-foreground">
+                  {row.newThreads}
+                </td>
+                <td className="px-3 py-2.5 text-right text-foreground">
+                  {row.newReplies}
+                </td>
+                <td className="px-3 py-2.5 text-right font-semibold text-success">
+                  {row.solvedThreads}
                 </td>
                 <td className="px-3 py-2.5 text-right text-success">
-                  {totalsInRange.solvedThreads}
-                </td>
-                <td className="px-3 py-2.5 text-right text-success">
-                  {totalsInRange.acceptedReplies}
+                  {row.acceptedReplies}
                 </td>
                 <td className="px-3 py-2.5 text-right text-primary">
-                  {totalsInRange.researchCount}
+                  {row.researchCount}
                 </td>
                 <td className="px-3 py-2.5 text-right text-bounty">
-                  {totalsInRange.newsCount}
+                  {row.newsCount}
                 </td>
                 <td className="px-3 py-2.5 text-right text-bounty">
-                  {totalsInRange.awardsGranted}
+                  {row.awardsGranted}
                 </td>
-                <td className="px-3.5 py-2.5 text-right">
-                  {totalsInRange.redemptionsCount}
+                <td className="px-3.5 py-2.5 text-right text-muted-foreground">
+                  {row.redemptionsCount}
                 </td>
               </tr>
-            </tfoot>
-          </table>
-        </div>
-      </Card>
+            ))}
+          </tbody>
+          <tfoot className="border-t border-border bg-muted/60 font-semibold text-foreground">
+            <tr>
+              <td className={ADMIN_STICKY_LEFT_TH}>
+                Tổng {metrics.months} tháng
+              </td>
+              <td className="px-3 py-2.5 text-right">
+                {totalsInRange.newUsers}
+              </td>
+              <td className="px-3 py-2.5 text-right">
+                {totalsInRange.newThreads}
+              </td>
+              <td className="px-3 py-2.5 text-right">
+                {totalsInRange.newReplies}
+              </td>
+              <td className="px-3 py-2.5 text-right text-success">
+                {totalsInRange.solvedThreads}
+              </td>
+              <td className="px-3 py-2.5 text-right text-success">
+                {totalsInRange.acceptedReplies}
+              </td>
+              <td className="px-3 py-2.5 text-right text-primary">
+                {totalsInRange.researchCount}
+              </td>
+              <td className="px-3 py-2.5 text-right text-bounty">
+                {totalsInRange.newsCount}
+              </td>
+              <td className="px-3 py-2.5 text-right text-bounty">
+                {totalsInRange.awardsGranted}
+              </td>
+              <td className="px-3.5 py-2.5 text-right">
+                {totalsInRange.redemptionsCount}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </AdminTableShell>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import type { AdminDashboardCounts } from "@/lib/admin-list-service";
 import type { AdminOverviewMetrics } from "@/lib/admin-metrics-rules";
 import type { PaginatedResult } from "@/lib/pagination";
 import type { ForumDocument, RewardItem, SiteSettings } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { AdminOverviewTab } from "./_components/AdminOverviewTab";
 import type { AdminNotice } from "./_components/AdminRewardsTab";
 import {
@@ -105,6 +106,8 @@ const AdminGroupsTab = dynamic(
   { loading: () => <AdminTabSkeleton /> }
 );
 
+const ADMIN_SUBNAV_STORAGE_KEY = "cmc-admin-subnav-collapsed";
+
 export function AdminDashboardClient({
   isDemo,
   settings,
@@ -127,6 +130,29 @@ export function AdminDashboardClient({
   const [tab, setTab] = useState<AdminTabId>(initialTab);
   const [pendingCreate, setPendingCreate] = useState(autoOpenCreate);
   const [notice, setNotice] = useState<AdminNotice | null>(null);
+  const [subNavCollapsed, setSubNavCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(ADMIN_SUBNAV_STORAGE_KEY) === "1") {
+        setSubNavCollapsed(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleSubNavCollapse = useCallback(() => {
+    setSubNavCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(ADMIN_SUBNAV_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     setTab(initialTab);
@@ -234,11 +260,20 @@ export function AdminDashboardClient({
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[216px_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-6 transition-[grid-template-columns] duration-150",
+          subNavCollapsed
+            ? "lg:grid-cols-[56px_minmax(0,1fr)]"
+            : "lg:grid-cols-[216px_minmax(0,1fr)]"
+        )}
+      >
         <AdminSubNav
           groups={navGroups}
           activeTab={tab}
           onSelect={handleSelectTab}
+          collapsed={subNavCollapsed}
+          onToggleCollapse={toggleSubNavCollapse}
         />
 
         <section className="min-w-0 space-y-4">

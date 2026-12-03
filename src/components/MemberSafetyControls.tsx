@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, EyeOff, Loader2, ShieldOff } from "lucide-react";
+import { Ban, EyeOff, Loader2, ShieldOff, UserCheck, Users } from "lucide-react";
 import { toggleUserBlockAction } from "@/app/actions/safety";
 import { FollowButton } from "@/components/FollowButton";
 import { ReportContentDialog } from "@/components/ReportContentDialog";
@@ -10,6 +10,39 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import type { UserBlockMode } from "@/lib/types";
+
+export function FollowStatsPills({
+  followersCount,
+  followingCount,
+}: {
+  followersCount: number;
+  followingCount: number;
+}) {
+  return (
+    <div className="inline-flex flex-wrap items-center gap-2 text-xs tabular-nums">
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/35 px-2.5 py-1 text-muted-foreground">
+        <Users
+          className="h-3.5 w-3.5 shrink-0 text-primary/80"
+          aria-hidden="true"
+        />
+        <strong className="font-semibold text-foreground">
+          {followersCount.toLocaleString("vi-VN")}
+        </strong>
+        <span>Người theo dõi</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/35 px-2.5 py-1 text-muted-foreground">
+        <UserCheck
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <strong className="font-semibold text-foreground">
+          {followingCount.toLocaleString("vi-VN")}
+        </strong>
+        <span>Đang theo dõi</span>
+      </span>
+    </div>
+  );
+}
 
 export function MemberSafetyControls({
   memberId,
@@ -91,21 +124,12 @@ export function MemberSafetyControls({
 
   return (
     <div className="space-y-2.5 pt-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         {showFollow ? (
-          <p className="text-xs tabular-nums text-muted-foreground">
-            <strong className="font-semibold text-foreground">
-              {followersCount}
-            </strong>{" "}
-            người theo dõi
-            <span aria-hidden="true" className="mx-1.5">
-              ·
-            </span>
-            Đang theo dõi{" "}
-            <strong className="font-semibold text-foreground">
-              {initialFollowingCount}
-            </strong>
-          </p>
+          <FollowStatsPills
+            followersCount={followersCount}
+            followingCount={initialFollowingCount}
+          />
         ) : (
           <span />
         )}

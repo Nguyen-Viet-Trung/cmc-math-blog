@@ -2,10 +2,12 @@
 
 import { memo } from "react";
 import Link from "next/link";
-import { LogIn, LogOut, ShieldCheck, Sigma } from "lucide-react";
+import { LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { ClubLogo } from "@/components/ClubLogo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CLUB_BRAND } from "@/lib/club-brand";
 import { NAV_GROUPS, isNavRouteActive } from "@/lib/navigation";
 import type { UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -50,19 +52,17 @@ export const AppSidebar = memo(function AppSidebar({
         <Link
           href="/"
           prefetch={false}
-          title={`${siteName} — CMA MATHS CLUB blog`}
+          title={`${siteName} — ${CLUB_BRAND.fullName}`}
           className="flex min-w-0 items-center gap-2.5"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sigma className="h-4 w-4" />
-          </span>
+          <ClubLogo size="md" />
           {!collapsed && (
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
                 {siteName}
               </span>
               <span className="truncate text-[11px] leading-tight text-muted-foreground">
-                CMA MATHS CLUB
+                {CLUB_BRAND.fullName}
               </span>
             </span>
           )}

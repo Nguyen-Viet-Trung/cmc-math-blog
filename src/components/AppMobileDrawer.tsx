@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, ShieldCheck, Sigma } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
+import { ClubContactLinks, ClubLogo } from "@/components/ClubLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { CLUB_BRAND } from "@/lib/club-brand";
 import { NAV_GROUPS, isNavRouteActive } from "@/lib/navigation";
 import type { UserProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -32,13 +34,11 @@ export function AppMobileDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-[264px] p-4">
         <div className="flex items-center gap-2.5 pr-6">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sigma className="h-4 w-4" />
-          </span>
+          <ClubLogo size="lg" />
           <div className="min-w-0">
             <SheetTitle className="truncate text-sm">{siteName}</SheetTitle>
             <p className="text-[11px] text-muted-foreground">
-              CMA MATHS CLUB blog
+              {CLUB_BRAND.fullName}
             </p>
           </div>
         </div>
@@ -175,6 +175,8 @@ export function AppMobileDrawer({
               </Button>
             </div>
           )}
+
+          <ClubContactLinks variant="drawer" />
 
           <div className="flex items-center justify-between px-1">
             <span className="text-xs text-muted-foreground">Giao diện</span>
